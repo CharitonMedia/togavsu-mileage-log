@@ -1,0 +1,27 @@
+{{define "expense"}}{{template "head" .}}
+<p>Nothing is saved until you press <strong>Save expense</strong>.</p>
+<table class="review">
+<tr><th>Matter</th><td>{{.Q.Trip.Matter}}</td></tr>
+<tr><th>Date</th><td>{{.Q.Trip.Date}}</td></tr>
+<tr><th>Trip</th><td>{{.Q.Trip.From}} to {{.Q.Trip.To}}</td></tr>
+<tr><th>Miles</th><td>{{.Q.Trip.Miles}}</td></tr>
+<tr><th>Rate</th><td>${{.Q.RatePerMile}} per mile</td></tr>
+<tr><th>Amount</th><td><strong id="amount">{{.Q.Amount}}</strong></td></tr>
+<tr><th>Description</th><td>{{.Q.Description}}</td></tr>
+</table>
+<p class="note">{{.Q.MarkupNote}}</p>
+<form method="post" action="{{prefix}}/api/trips/{{.Q.Trip.ID}}/expense">
+{{template "hidden" .Base}}
+<input type="hidden" name="_return" value="/trips">
+<input type="hidden" name="amount_cents" value="{{.Q.AmountCents}}">
+{{if .Q.ExpenseTypes}}<label>Expense type <select name="expense_type_id" required>
+<option value="">Pick an expense type</option>
+{{range .Q.ExpenseTypes}}<option value="{{.ID}}"{{if eq .ID $.Q.ExpenseTypeID}} selected{{end}}>{{.Name}}</option>
+{{end}}</select></label>
+<input type="hidden" name="billable" value="false">
+<label><input type="checkbox" name="billable" value="true" checked> Billable to the client</label>
+<button type="submit">Save expense</button>
+{{else}}<p class="problem">The firm has no active expense types. An admin adds one under Expenses before trips can become expenses.</p>{{end}}
+</form>
+<p><a href="{{link .Context "/trips"}}">Back to Mileage Log</a></p>
+{{template "foot" .}}{{end}}

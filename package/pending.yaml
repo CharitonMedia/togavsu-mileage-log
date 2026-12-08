@@ -1,0 +1,4 @@
+# pending.yaml: parts of this package that wait on a core change. The kit's Installable
+# holds back each part the pinned core refuses and keeps it once the core accepts it;
+# this file never ships. Every part of this package installs on the pinned core.
+pending: []

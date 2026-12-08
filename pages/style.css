@@ -1,0 +1,19 @@
+:root { --fg: #1d2330; --muted: #5b6475; --line: #d8dce3; --accent: #2457a6; --bg: #ffffff; --tag: #eef1f6; --bad: #b3261e; }
+@media (prefers-color-scheme: dark) { :root { --fg: #e6e9ef; --muted: #a3abba; --line: #3a4150; --accent: #8db4f2; --bg: #171a21; --tag: #262b36; --bad: #f2b8b5; } }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, sans-serif; }
+main { max-width: 1040px; padding: 16px; }
+h1 { font-size: 1.35rem; margin: 0 0 .5rem; }
+h2 { font-size: 1.1rem; margin: 1.5rem 0 .5rem; }
+a { color: var(--accent); }
+table { border-collapse: collapse; width: 100%; }
+th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+table.review th { width: 9rem; }
+label { display: block; margin: .4rem 0; }
+form.trip label { display: grid; grid-template-columns: 6rem minmax(0, 24rem); gap: .5rem; align-items: center; }
+input, select, button { font: inherit; }
+.tag { background: var(--tag); border-radius: 4px; padding: 0 6px; font-size: .85em; }
+.note { color: var(--muted); }
+.problem { color: var(--bad); }
+.amount { font-weight: 600; min-height: 1.4em; }
+.actions a, .actions button { margin-right: .8rem; }
+form.inline { display: inline; }

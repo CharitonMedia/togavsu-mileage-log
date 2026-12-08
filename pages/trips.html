@@ -1,0 +1,38 @@
+{{define "trips"}}{{template "head" .}}
+{{if not .Rate.Set}}<p class="problem" id="rate-missing">{{if .Rate.Broken}}The mileage rate setting isn't a dollar amount, so trips can't become expenses yet. An admin can fix it under Administrative, Modules and marketplace, Mileage Log settings.{{else}}No mileage rate is set, so trips can't become expenses yet. An admin sets the firm's rate under Administrative, Modules and marketplace, Mileage Log settings. You can still log trips.{{end}}</p>
+{{else}}<p class="note">The firm's rate is {{rate .Rate.Mills}} per mile.</p>{{end}}
+
+<h2>Log a trip</h2>
+<form method="post" action="{{prefix}}/api/trips" class="trip" id="trip-form" data-rate-mills="{{if .Rate.Set}}{{.Rate.Mills}}{{end}}">
+{{template "hidden" .Base}}
+<input type="hidden" name="_return" value="/trips">
+<label>Date <input type="date" name="date" required data-today></label>
+<label>Matter <select name="matter_id" required>
+<option value="">Pick a matter</option>
+{{range .Matters}}<option value="{{.ID}}"{{if eq .ID $.Pick}} selected{{end}}>{{.Label}}{{if ne .Status "open"}} ({{.Status}}){{end}}</option>
+{{end}}</select></label>
+<label>From <input type="text" name="from" required maxlength="500" autocomplete="off"></label>
+<label>To <input type="text" name="to" required maxlength="500" autocomplete="off"></label>
+<label>Miles <input type="text" name="miles" required inputmode="decimal" pattern="[0-9]{1,6}(\.[0-9]{1,2})?" data-miles></label>
+<label>Purpose <input type="text" name="purpose" required maxlength="500" autocomplete="off"></label>
+<p class="amount" data-amount aria-live="polite"></p>
+<button type="submit">Log trip</button>
+</form>
+
+<h2>Your trips</h2>
+{{if .Trips}}<table>
+<thead><tr><th>Date</th><th>Matter</th><th>Trip</th><th>Miles</th><th>Amount</th><th></th></tr></thead>
+<tbody>
+{{range .Trips}}<tr>
+<td>{{.Date}}</td>
+<td>{{if .MatterOK}}{{.Matter}}{{else}}<span class="note">Matter not available to you</span>{{end}}</td>
+<td>{{.From}} to {{.To}}<br><span class="note">{{.Purpose}}</span></td>
+<td>{{.Miles}}</td>
+<td>{{if .Expensed}}{{with .ExpenseCost}}{{dollars .}}{{end}} <span class="tag">Expense saved</span>{{else if .AmountCents}}{{dollars (deref .AmountCents)}}{{else}}<span class="note">No rate set</span>{{end}}</td>
+<td class="actions">{{if not .Expensed}}{{if and $.Rate.Set .MatterOK}}<a href="{{link $.Context (printf "/trips/%s/expense" .ID)}}">Make expense</a>{{end}}
+<form method="post" action="{{prefix}}/api/trips/{{.ID}}/delete" class="inline">{{template "hidden" $.Base}}<input type="hidden" name="_return" value="/trips"><button type="submit">Delete</button></form>{{end}}</td>
+</tr>
+{{end}}</tbody>
+</table>
+{{else}}<p class="note">No trips yet.</p>{{end}}
+{{template "foot" .}}{{end}}

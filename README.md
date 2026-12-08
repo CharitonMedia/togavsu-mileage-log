@@ -1,0 +1,59 @@
+# Togavsu Mileage Log
+
+Staff log the trips they drive for a matter: the date, the matter, where they started, where they went, the miles, and why. Each trip can then become an expense on that matter at the firm's own mileage rate. The page shows the amount before anything is saved.
+
+The module makes no internet connections. It has no outside account and no AI.
+
+## Installing the module
+
+An admin installs **Mileage Log** from **Administrative > Modules and marketplace**. A firm without marketplace access downloads `mileage-log.signed.json` from this repository's release page and uploads it under **Install from a file**. All three permissions are required:
+
+| Permission | Why |
+| --- | --- |
+| `matters:read` | List the matters you can see so you can pick one for a trip |
+| `settings:read` | List the firm's expense types so you can pick one for a mileage expense |
+| `expenses:write` | Save a trip as an expense on its matter, as you, through the core's own expense rules |
+
+## Set the firm's rate
+
+The module has no rate of its own. Until an admin sets one, the page says "No mileage rate is set," and nobody can make a mileage expense. Trips can still be logged.
+
+The module's card has two settings:
+
+- **Mileage rate**: dollars per mile, up to three decimal places, such as `0.70` or `0.655`. Blank means no rate.
+- **Expense type**: the name of the expense type to choose first, such as `Mileage`. Blank means people pick each time. The type has to exist under the firm's expense types.
+
+A change to the rate counts for trips that aren't expenses yet. A trip that is already an expense keeps the rate it was saved at.
+
+## Log a trip
+
+Open **Mileage Log** in the sidebar under Money. Fill in the form and press **Log trip**. The form shows what the trip comes to at the firm's rate while you type. Your trips show below the form, newest first. A trip that isn't an expense yet can be deleted.
+
+## Make it an expense
+
+Press **Make expense** on a trip. The next page shows the matter, the date, the miles, the rate, the amount, and the description. Pick the expense type and whether it's billable, then press **Save expense**. The expense is added to the matter as you, the same way as one typed on the matter's expenses page.
+
+- The amount is the miles times the rate, rounded to the cent.
+- If the firm has expense markup turned on, Togavsu adds it when the expense is saved, the same as any other expense. The module doesn't set a markup of its own.
+- If the rate changed after you opened the page, nothing is saved, and the page asks you to look at the amount again.
+- A trip becomes one expense, once. To change the expense, change it on the matter.
+
+## Who can use it
+
+The core decides who can add an expense to a matter. Today that's admins, attorneys, and staff. Accountant and client sign-ins can't use this page. A person walled off a matter can't pick it, and nobody sees another person's trips.
+
+## For agents
+
+Every action is also a JSON endpoint under `/m/mileage-log/api/`, described at `/m/mileage-log/api/openapi.json`. Calls need a context token from the core.
+
+## Building and testing
+
+```
+go test ./...
+go run github.com/CharitonMedia/togavsu/cmd/togavsu-module check -installable -strict package
+docker build -t togavsu-mileage-log .
+```
+
+The tests under `acceptance/` run the module against a real core. They need `TOGAVSU_TEST_DATABASE_URL` set to a Postgres superuser URL. Without it, they skip.
+
+Mileage Log is free for a firm's own practice. Hosting it for other firms takes a paid license; see [LICENSE](LICENSE).
