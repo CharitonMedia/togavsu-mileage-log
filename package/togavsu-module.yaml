@@ -2,7 +2,7 @@
 # into an expense on that matter at the firm's own mileage rate.
 id: mileage-log
 name: Mileage Log
-version: "1.0.0-rc.1"
+version: "1.0.0"
 author: Chariton Media
 homepage: https://github.com/CharitonMedia/togavsu-mileage-log
 license: Same as Togavsu
