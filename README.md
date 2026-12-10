@@ -46,6 +46,16 @@ The core decides who can add an expense to a matter. Today that's admins, attorn
 
 Every action is also a JSON endpoint under `/m/mileage-log/api/`, described at `/m/mileage-log/api/openapi.json`. Calls need a context token from the core.
 
+| Operation | Method and path | What it does |
+| --- | --- | --- |
+| `listTrips` | `GET /api/trips` | Your trips, newest first, with the firm's rate |
+| `logTrip` | `POST /api/trips` | Log a trip |
+| `deleteTrip` | `DELETE /api/trips/{id}` | Delete a trip that is not yet an expense |
+| `quoteTripExpense` | `GET /api/trips/{id}/quote` | Show what the expense would be; nothing is saved |
+| `saveTripExpense` | `POST /api/trips/{id}/expense` | Save the trip as an expense on its matter |
+
+Togavsu turns each operation into a tool a firm's agents can call. Send the context token in the `X-Togavsu-Context-Token` header.
+
 ## Building and testing
 
 ```
