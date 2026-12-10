@@ -312,11 +312,13 @@ func TestRolesAndWalls(t *testing.T) {
 	k.want(k.do(coretest.Staff, "GET", "/api/trips/"+mine+"/quote", nil), http.StatusNotFound)
 }
 
-// The module describes every JSON endpoint for agents.
+// The module describes every JSON endpoint for agents, with paths under its server url
+// and an operationId on each.
 func TestOpenAPI(t *testing.T) {
 	k := installed(t)
 	r := k.want(k.do(coretest.Staff, "GET", "/api/openapi.json", nil), http.StatusOK)
-	for _, p := range []string{"/m/mileage-log/api/trips", "/m/mileage-log/api/trips/{id}/quote", "/m/mileage-log/api/trips/{id}/expense"} {
+	for _, p := range []string{`"url":"/m/mileage-log"`, `"/api/trips":`, `"/api/trips/{id}/quote":`, `"/api/trips/{id}/expense":`,
+		`"operationId":"logTrip"`, `"operationId":"saveTripExpense"`} {
 		if !strings.Contains(r.Body, p) {
 			t.Fatalf("openapi lacks %s: %s", p, r.Body)
 		}
