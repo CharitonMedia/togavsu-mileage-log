@@ -86,6 +86,6 @@ help:
         - A trip can be deleted only if it is not already an expense.
         - The quote endpoint returns `amount_cents` (integer cents), `amount` (the same amount as dollars, for display), the description and the expense types, without saving anything.
         - Saving an expense requires `expense_type_id` from the quote; `billable` defaults to true.
-        - Send `amount_cents` from the quote when saving the expense. If it no longer matches the amount at the current rate, the save returns `conflict` and saves nothing.
-        - Amounts are integer cents.
-        - Errors can be `unauthenticated` (401), `not_found` (404), `validation_failed` (422), `conflict` (409), or `core_unavailable` (502). When the core refuses with 403 or 404, the answer is 404 `not_found`; a core 400, 409 or 422 comes back with the core's status and code.
+        - `amount_cents` is optional when saving the expense. Send the value from the quote: if it no longer matches the amount at the current rate, the save returns `conflict` and saves nothing. Left out, the save uses the current amount.
+        - Fields ending in `_cents` are integer cents; `amount` is for display.
+        - Errors can be `unauthenticated` (401), `not_found` (404), `validation_failed` (422), `conflict` (409), or `core_unavailable` (502). A context token the core won't accept gives 401. A matter the user can't see gives 422 when logging a trip and 404 elsewhere. Other core refusals with 400, 409 or 422 come back with the core's status and code.
