@@ -19,7 +19,7 @@ permissions:
   - scope: settings:read
     reason: List the firm's expense types so you can pick one for a mileage expense.
   - scope: expenses:write
-    reason: Save a trip as an expense on its matter, as you, through the core's own expense rules.
+    reason: Save a trip as an expense on its matter, as you, through the core's expense rules.
 tabs:
   - id: trips
     title: Mileage Log
@@ -56,9 +56,36 @@ help:
         2. Your trips show below the form, newest first. Each one shows what it comes to at the firm's rate.
         3. Press **Make expense** on a trip. The next page shows the amount, the description, and the expense type before anything is saved. Press **Save expense** to add it to the matter.
 
-        - The firm sets its own rate. An admin types it under Administrative, Modules and marketplace, **Mileage Log** settings. Until a rate is set, the page says so and won't make expenses. Trips can still be logged.
+        - The firm sets the mileage rate. An admin types it under Administrative, Modules and marketplace, **Mileage Log** settings. Until a rate is set, the page says so and won't make expenses. Trips can still be logged.
         - The amount is the miles times the rate, rounded to the cent. If the firm has expense markup turned on, Togavsu adds it when the expense is saved, the same as any other expense.
         - A trip that is already an expense can't be changed or deleted here. Change the expense on the matter instead.
         - Only people who can add expenses to a matter can log trips. Accountant and client sign-ins can't use it.
 
-        Every action is also a JSON endpoint under `/m/mileage-log/api/`, described at `/m/mileage-log/api/openapi.json`, for agents with a context token.
+        See **Agent endpoints** for the JSON API and how to call it.
+
+    - id: agents
+      title: Agent endpoints
+      keywords: [api, agent, openapi]
+      covers: []
+      body: |
+        The operations below are JSON endpoints under `/m/mileage-log/api/`. The OpenAPI document is at `/m/mileage-log/api/openapi.json`.
+
+        Reads: GET trips, trips/{id}/quote.
+        Actions: POST trips, trips/{id}/expense; DELETE trips/{id}.
+
+        To call them, post `{}` to `POST /api/v1/modules/mileage-log/context-tokens` with a signed-in user's bearer token (scope `modules:read`), then send the returned `token` in the `X-Togavsu-Context-Token` header.
+
+        - Each call acts only as the signed-in user and can use only data that user can see.
+        - Admin, attorney, and staff roles may call these endpoints; accountant and client roles cannot.
+        - Send POST bodies as `application/json`.
+        - Logging a trip requires `date`, `matter_id`, `from`, `to`, `miles`, and `purpose`.
+        - A trip's date uses the format `YYYY-MM-DD`.
+        - The `matter_id` must name a matter the user can see.
+        - `from`, `to`, and `purpose` must each be one line of at most 500 characters.
+        - `miles` must be more than zero, with at most six digits before the decimal point and two after it.
+        - A trip can be deleted only if it is not already an expense.
+        - The quote endpoint returns `amount_cents` (integer cents), `amount` (the same amount as dollars, for display), the description and the expense types, without saving anything.
+        - Saving an expense requires `expense_type_id` from the quote; `billable` defaults to true.
+        - `amount_cents` is optional when saving the expense. Send the value from the quote: if it no longer matches the amount at the current rate, the save returns `conflict` and saves nothing. Left out, the save uses the current amount.
+        - Fields ending in `_cents` are integer cents; `amount` is for display.
+        - Errors can be `unauthenticated` (401), `not_found` (404), `validation_failed` (422), `conflict` (409), or `core_unavailable` (502). A context token the core won't accept gives 401. A matter the user can't see gives 422 when logging a trip and 404 elsewhere. Other core refusals with 400, 409 or 422 come back with the core's status and code.
