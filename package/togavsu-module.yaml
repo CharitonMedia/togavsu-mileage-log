@@ -19,7 +19,7 @@ permissions:
   - scope: settings:read
     reason: List the firm's expense types so you can pick one for a mileage expense.
   - scope: expenses:write
-    reason: Save a trip as an expense on its matter, as you, through the core's own expense rules.
+    reason: Save a trip as an expense on its matter, as you, through the core's expense rules.
 tabs:
   - id: trips
     title: Mileage Log
@@ -56,7 +56,7 @@ help:
         2. Your trips show below the form, newest first. Each one shows what it comes to at the firm's rate.
         3. Press **Make expense** on a trip. The next page shows the amount, the description, and the expense type before anything is saved. Press **Save expense** to add it to the matter.
 
-        - The firm sets its own rate. An admin types it under Administrative, Modules and marketplace, **Mileage Log** settings. Until a rate is set, the page says so and won't make expenses. Trips can still be logged.
+        - The firm sets the mileage rate. An admin types it under Administrative, Modules and marketplace, **Mileage Log** settings. Until a rate is set, the page says so and won't make expenses. Trips can still be logged.
         - The amount is the miles times the rate, rounded to the cent. If the firm has expense markup turned on, Togavsu adds it when the expense is saved, the same as any other expense.
         - A trip that is already an expense can't be changed or deleted here. Change the expense on the matter instead.
         - Only people who can add expenses to a matter can log trips. Accountant and client sign-ins can't use it.
@@ -77,16 +77,15 @@ help:
 
         - Each call acts only as the signed-in user and can use only data that user can see.
         - Admin, attorney, and staff roles may call these endpoints; accountant and client roles cannot.
-        - Every POST requires a JSON request body.
+        - Send POST bodies as `application/json`.
         - Logging a trip requires `date`, `matter_id`, `from`, `to`, `miles`, and `purpose`.
         - A trip's date uses the format `YYYY-MM-DD`.
         - The `matter_id` must name a matter the user can see.
-        - `from`, `to`, and `purpose` must each be one line.
-        - `miles` can have up to two decimal places.
+        - `from`, `to`, and `purpose` must each be one line of at most 500 characters.
+        - `miles` must be more than zero, with at most six digits before the decimal point and two after it.
         - A trip can be deleted only if it is not already an expense.
-        - The quote endpoint returns the amount, description, and expense types without saving anything.
+        - The quote endpoint returns `amount_cents` (integer cents), `amount` (the same amount as dollars, for display), the description and the expense types, without saving anything.
         - Saving an expense requires `expense_type_id` from the quote; `billable` defaults to true.
-        - Send `amount_cents` from the quote when saving the expense.
-        - If the firm's rate changed after the quote, the save returns `conflict` and saves nothing.
+        - Send `amount_cents` from the quote when saving the expense. If it no longer matches the amount at the current rate, the save returns `conflict` and saves nothing.
         - Amounts are integer cents.
-        - Errors can be `unauthenticated` (401), `not_found` (404), `validation_failed` (422), `conflict` (409), or `core_unavailable` (502). A refusal from the core keeps the code the core sent.
+        - Errors can be `unauthenticated` (401), `not_found` (404), `validation_failed` (422), `conflict` (409), or `core_unavailable` (502). When the core refuses with 403 or 404, the answer is 404 `not_found`; a core 400, 409 or 422 comes back with the core's status and code.
