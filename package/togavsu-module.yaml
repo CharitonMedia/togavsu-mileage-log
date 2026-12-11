@@ -61,4 +61,32 @@ help:
         - A trip that is already an expense can't be changed or deleted here. Change the expense on the matter instead.
         - Only people who can add expenses to a matter can log trips. Accountant and client sign-ins can't use it.
 
-        Every action is also a JSON endpoint under `/m/mileage-log/api/`, described at `/m/mileage-log/api/openapi.json`, for agents with a context token.
+        See **Agent endpoints** for the JSON API and how to call it.
+
+    - id: agents
+      title: Agent endpoints
+      keywords: [api, agent, openapi]
+      covers: []
+      body: |
+        The operations below are JSON endpoints under `/m/mileage-log/api/`. The OpenAPI document is at `/m/mileage-log/api/openapi.json`.
+
+        Reads: GET trips, trips/{id}/quote.
+        Actions: POST trips, trips/{id}/expense; DELETE trips/{id}.
+
+        To call them, post `{}` to `POST /api/v1/modules/mileage-log/context-tokens` with a signed-in user's bearer token (scope `modules:read`), then send the returned `token` in the `X-Togavsu-Context-Token` header.
+
+        - Each call acts only as the signed-in user and can use only data that user can see.
+        - Admin, attorney, and staff roles may call these endpoints; accountant and client roles cannot.
+        - Every POST requires a JSON request body.
+        - Logging a trip requires `date`, `matter_id`, `from`, `to`, `miles`, and `purpose`.
+        - A trip's date uses the format `YYYY-MM-DD`.
+        - The `matter_id` must name a matter the user can see.
+        - `from`, `to`, and `purpose` must each be one line.
+        - `miles` can have up to two decimal places.
+        - A trip can be deleted only if it is not already an expense.
+        - The quote endpoint returns the amount, description, and expense types without saving anything.
+        - Saving an expense requires `expense_type_id` from the quote; `billable` defaults to true.
+        - Send `amount_cents` from the quote when saving the expense.
+        - If the firm's rate changed after the quote, the save returns `conflict` and saves nothing.
+        - Amounts are integer cents.
+        - Errors can be `unauthenticated` (401), `not_found` (404), `validation_failed` (422), `conflict` (409), or `core_unavailable` (502). A refusal from the core keeps the code the core sent.
