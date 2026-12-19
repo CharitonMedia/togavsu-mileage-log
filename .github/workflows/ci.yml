@@ -26,6 +26,14 @@ jobs:
       - run: go vet ./...
       - name: Wait for Postgres
         run: until pg_isready -h 127.0.0.1 -p 5432 -U postgres; do sleep 1; done
+      # Module installs need two-phase commit, as the core's compose.yaml sets it.
+      - name: Turn on prepared transactions
+        run: |
+          id=$(docker ps -q --filter "ancestor=postgres:17")
+          docker exec "$id" psql -U postgres -d postgres -c "ALTER SYSTEM SET max_prepared_transactions = 100"
+          docker restart "$id"
+          until pg_isready -h 127.0.0.1 -p 5432 -U postgres; do sleep 1; done
+          test "$(docker exec "$id" psql -U postgres -d postgres -Atc 'SHOW max_prepared_transactions')" = 100
       - run: go test -race -timeout 0 ./...
       # The kit's own check of the package as the pinned core installs it and the
       # marketplace checks it: the parts package/pending.yaml lists are held back while
