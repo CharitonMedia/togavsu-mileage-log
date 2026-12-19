@@ -64,21 +64,26 @@ func (l screenLayout) HiddenPanels(tab string) template.HTML {
 // layout reads the viewer's arrangement of page, or the manifest's order when the core
 // can't answer.
 func (s *Server) layout(r *http.Request, page string) screenLayout {
-	if r.URL.Query().Get(modulekit.ContextParam) == "" {
-		// A request that carries the context token in a header or form field: the
-		// kit reads it, and the forms' way back, from the address.
+	// The kit reads the context token, and the forms' way back, from the address. A
+	// request that carries the token in a header or form field gets it put there, and
+	// the one-time note of a form post ("Trip logged.") comes off, so a layout change
+	// doesn't show it again. Every other part of the address (matter_id, the trip in
+	// the path) stays, so Customize returns to the same screen.
+	q := r.URL.Query()
+	if q.Get(modulekit.ContextParam) == "" {
 		if tok := contextToken(r); tok != "" {
-			u := *r.URL
-			q := u.Query()
 			q.Set(modulekit.ContextParam, tok)
-			u.RawQuery = q.Encode()
-			r = r.Clone(r.Context())
-			r.URL = &u
 		}
+	}
+	q.Del("note")
+	if q.Encode() != r.URL.RawQuery {
+		u := *r.URL
+		u.RawQuery = q.Encode()
+		r = r.Clone(r.Context())
+		r.URL = &u
 	}
 	v, err := modulekit.LayoutViewFor(r, s.layoutClient(), page, layoutAction)
 	if err == nil {
-		v.CSRF = r.Header.Get(modulekit.FrameSessionCSRFHeader)
 		return screenLayout{LayoutView: v, live: true}
 	}
 	s.c.Log.Printf("mileage-log: layout of %s: %v", page, err)
