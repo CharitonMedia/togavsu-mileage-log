@@ -20,6 +20,10 @@ permissions:
     reason: List the firm's expense types so you can pick one for a mileage expense.
   - scope: expenses:write
     reason: Save a trip as an expense on its matter, as you, through the core's expense rules.
+  - scope: layouts:read
+    reason: Show each person's arrangement of the Mileage Log screens.
+  - scope: layouts:write
+    reason: Save each person's changes to how the Mileage Log screens are arranged.
 tabs:
   - id: trips
     title: Mileage Log
@@ -90,8 +94,8 @@ help:
       body: |
         The operations below are JSON endpoints under `/m/mileage-log/api/`. The OpenAPI document is at `/m/mileage-log/api/openapi.json`.
 
-        Reads: GET trips, trips/{id}/quote.
-        Actions: POST trips, trips/{id}/expense; DELETE trips/{id}.
+        Reads: GET trips, trips/{id}/quote, layouts/{page}.
+        Actions: POST trips, trips/{id}/expense; DELETE trips/{id}. Screen layouts: POST layouts/{page}/panels/{panel}/{op}, layouts/{page}/setups, layouts/{page}/setups/{setup_id}/apply, /default, /rename, and /overwrite, layouts/{page}/reset, and layouts/{page}/role-layout; DELETE layouts/{page}/setups/{setup_id}.
 
         To call them, post `{}` to `POST /api/v1/modules/mileage-log/context-tokens` with a signed-in user's bearer token (scope `modules:read`), then send the returned `token` in the `X-Togavsu-Context-Token` header.
 
@@ -108,4 +112,9 @@ help:
         - Saving an expense requires `expense_type_id` from the quote; `billable` defaults to true.
         - `amount_cents` is optional when saving the expense. Send the value from the quote: if it no longer matches the amount at the current rate, the save returns `conflict` and saves nothing. Left out, the save uses the current amount.
         - Fields ending in `_cents` are integer cents; `amount` is for display.
-        - Errors can be `unauthenticated` (401), `not_found` (404), `validation_failed` (422), `conflict` (409), or `core_unavailable` (502). A context token the core won't accept gives 401. A matter the user can't see gives 422 when logging a trip and 404 elsewhere. Other core refusals with 400, 409 or 422 come back with the core's status and code.
+        - Screen layouts: `{page}` is `trips` (Mileage Log) or `expense` (Make expense). Each call arranges the screen for the signed-in user only, the same as the Customize buttons. `GET layouts/{page}` lists the panels in order, hidden ones included, and the user's saved setups.
+        - To move or hide a panel, post to `layouts/{page}/panels/{panel}/{op}`, where `op` is `hide`, `show`, `up`, `down`, `side`, or `main`. `past` is optional: the shown panel to move past.
+        - Saving a setup requires `name`; `default` makes it the user's default. Rename requires `name`. Reset takes an optional `setup_id`; left out, it opens the user's default setup, else the standard layout. `reset_options` from `GET layouts/{page}` lists every setup id, the standard layout (the screen as it ships) last.
+        - Setting a role's starting layout requires `role`. Togavsu allows it for admins only and answers `forbidden` (403) to anyone else.
+        - A layout call answers what Togavsu answers: the screen's arrangement after the change. A screen name the module doesn't have gives 404, and a full list of saved setups gives `layout_limit` (409).
+        - Errors can be `unauthenticated` (401), `forbidden` (403), `not_found` (404), `validation_failed` (422), `conflict` (409), `layout_limit` (409), or `core_unavailable` (502). A context token the core won't accept gives 401. A matter the user can't see gives 422 when logging a trip and 404 elsewhere. Other core refusals with 400, 409 or 422 come back with the core's status and code.
