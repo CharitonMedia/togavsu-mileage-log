@@ -40,7 +40,7 @@ Press **Make expense** on a trip. The next page shows the matter, the date, the 
 
 ## Who can use it
 
-The core decides who can add an expense to a matter. Today that's admins, attorneys, and staff. Accountant and client sign-ins can't use this page. A person walled off a matter can't pick it, and nobody sees another person's trips.
+The core decides who can add an expense to a matter. Today that's admins, attorneys, and staff. Accountant and client sign-ins can't use this page. Everyone who can use it can pick any matter, and nobody sees another person's trips.
 
 ## For agents
 
