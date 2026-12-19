@@ -85,8 +85,10 @@ func (s *Server) viewer(r *http.Request) (viewer, error) {
 		// Only the core's refusal of the token is a missing viewer. A core that can't be
 		// reached, or fails with a 5xx, is an outage: the module's "can't reach Togavsu"
 		// answer, so an agent retries instead of asking for a new token.
+		// The core's request limit (429) is neither: the module's "busy, try again"
+		// answer, so a valid viewer isn't told to sign in again.
 		var ce *coreError
-		if errors.As(err, &ce) && ce.Status >= http.StatusBadRequest && ce.Status < http.StatusInternalServerError {
+		if errors.As(err, &ce) && ce.Status >= http.StatusBadRequest && ce.Status < http.StatusInternalServerError && ce.Status != http.StatusTooManyRequests {
 			return viewer{}, errNoViewer
 		}
 		return viewer{}, err
@@ -131,6 +133,8 @@ func statusOf(err error) (int, map[string]any) {
 		switch ce.Status {
 		case http.StatusNotFound, http.StatusForbidden:
 			return http.StatusNotFound, map[string]any{"code": "not_found", "message": "not found"}
+		case http.StatusTooManyRequests:
+			return ce.Status, map[string]any{"code": "rate_limited", "message": "Togavsu is busy. Try again in a moment."}
 		case http.StatusUnprocessableEntity, http.StatusConflict, http.StatusBadRequest:
 			msg := ce.Detail
 			if msg == "" {
@@ -170,6 +174,10 @@ func wantsPage(r *http.Request) string {
 // message names what was refused, never a value a person typed.
 func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	status, body := statusOf(err)
+	var ce *coreError
+	if errors.As(err, &ce) && ce.Status == http.StatusTooManyRequests && ce.RetryAfter != "" {
+		w.Header().Set("Retry-After", ce.RetryAfter)
+	}
 	if status == http.StatusBadGateway {
 		s.c.Log.Printf("mileage-log: %s %s: %v", r.Method, r.URL.Path, err)
 	}

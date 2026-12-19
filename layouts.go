@@ -3,6 +3,7 @@ package mileagelog
 import (
 	"bytes"
 	"context"
+	"errors"
 	"html/template"
 	"net/http"
 	"net/url"
@@ -32,8 +33,12 @@ func (s *Server) layoutClient() modulekit.LayoutClient {
 // it draws the panels in the manifest's order with no setup bar. A core that takes the
 // request and never answers would otherwise hold the screen blank, because the module's
 // HTTP client has no overall timeout. It bounds only the layout read; the screen's data
-// reads keep the request's context.
+// reads keep the request's context. The layout form posts and the JSON layout
+// endpoints get the same wait.
 var layoutWait = time.Duration(int64(three) * nanosPerSecond)
+
+// errEmptyLayout is a core answer that names no panels.
+var errEmptyLayout = errors.New("the core's layout answer has no panels")
 
 // errOtherViewer is a layout form whose context field names someone other than the
 // viewer the module checked.
@@ -60,7 +65,11 @@ func (s *Server) layoutForms() http.HandlerFunc {
 			back.RawQuery = q.Encode()
 			r.PostForm.Set("back", back.String())
 		}
-		h.ServeHTTP(w, r)
+		// The core gets layoutWait to answer the change, as a screen's layout read does;
+		// a core that never answers ends in the kit's "couldn't save" notice on the screen.
+		ctx, cancel := context.WithTimeout(r.Context(), layoutWait)
+		defer cancel()
+		h.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
@@ -111,6 +120,11 @@ func (s *Server) layout(r *http.Request, page, tok string) screenLayout {
 	lr := r.Clone(ctx)
 	lr.URL = &u
 	v, err := modulekit.LayoutViewFor(lr, s.layoutClient(), page, layoutAction)
+	// A core answer with no panels (an empty or unreadable arrangement) would draw an
+	// empty screen; it gets the manifest's order like a core that can't answer.
+	if err == nil && len(v.Arrangement.Panels) == zero {
+		err = errEmptyLayout
+	}
 	if err == nil {
 		return screenLayout{LayoutView: v, live: true}
 	}

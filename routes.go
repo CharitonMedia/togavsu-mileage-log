@@ -33,7 +33,9 @@ type route struct {
 	// document lists that one and not this.
 	FormFor string
 	h       func(http.ResponseWriter, *http.Request, viewer)
-	handler http.HandlerFunc
+	// layoutDo is a layout endpoint's core call; layoutRoutes makes h from it.
+	layoutDo func(lcall) (modulekit.LayoutArrangement, error)
+	handler  http.HandlerFunc
 }
 
 // str is a string property for a request body.
@@ -158,6 +160,10 @@ func (s *Server) openapi(w http.ResponseWriter, r *http.Request) {
 			if len(rt.Required) > zero {
 				schema["required"] = rt.Required
 			}
+			// A layout call refuses a field it doesn't take (readLayoutInput).
+			if rt.layoutDo != nil {
+				schema["additionalProperties"] = false
+			}
 			op["requestBody"] = map[string]any{"required": !rt.Optional, "content": map[string]any{"application/json": map[string]any{"schema": schema}}}
 		}
 		paths[rt.Path][strings.ToLower(rt.Method)] = op
@@ -170,7 +176,7 @@ func (s *Server) openapi(w http.ResponseWriter, r *http.Request) {
 		"components": map[string]any{
 			"securitySchemes": map[string]any{"context": map[string]string{"type": "apiKey", "in": "header", "name": contextHeader}},
 			"responses": map[string]any{"Error": map[string]any{
-				"description": "Refused. code is unauthenticated (401), forbidden (403, a layout change Togavsu allows only for admins), not_found (404, also for a role that can't add expenses), validation_failed (422), conflict (409, also a setup name already in use), layout_limit (409, the viewer has saved the most setups allowed for that screen), idempotency_conflict (409, an Idempotency-Key sent again with a different body), scope_denied (403, a layouts permission the firm hasn't approved), or core_unavailable (502, also when Togavsu can't be reached to check the context token). A refusal from the core passes on its own code.",
+				"description": "Refused. code is unauthenticated (401), forbidden (403, a layout change Togavsu allows only for admins), not_found (404, also for a role that can't add expenses), validation_failed (422), conflict (409, also a setup name already in use), layout_limit (409, the viewer has saved the most setups allowed for that screen), idempotency_conflict (409, an Idempotency-Key sent again with a different body), scope_denied (403, a layouts permission the firm hasn't approved), rate_limited (429, Togavsu is busy: try again after the Retry-After seconds), or core_unavailable (502, also when Togavsu can't be reached to check the context token). A refusal from the core passes on its own code.",
 				"content":     map[string]any{"application/json": map[string]any{"schema": map[string]string{"$ref": "#/components/schemas/Error"}}},
 			}},
 			"schemas": map[string]any{"Error": map[string]any{"type": "object", "required": []string{"code", "message"},

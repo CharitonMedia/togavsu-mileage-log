@@ -20,7 +20,7 @@
 {{end}}
 
 {{define "panels"}}{{with .Screen}}{{.Bar}}
-<div class="matter-grid">
+<div class="matter-grid{{if not .Side}} one{{end}}">
 <div class="matter-main">
 {{range .Main}}{{template "panel" .}}{{end}}
 </div>

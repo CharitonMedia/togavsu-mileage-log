@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"mime"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/CharitonMedia/togavsu/pkg/modulekit"
@@ -22,17 +25,17 @@ import (
 // layoutRoutes are the layout endpoints, for the route table.
 func (s *Server) layoutRoutes() []route {
 	setupPath := "/api/layouts/{page}/setups/{setup_id}"
-	return []route{
+	rs := []route{
 		{Method: "GET", Path: "/api/layouts/{page}", OperationID: "getScreenLayout", Status: http.StatusOK,
-			Summary: "How the viewer has arranged a screen: its panels in order, with hidden ones, and the viewer's saved setups",
-			h:       s.layoutCall(func(c lcall) (modulekit.LayoutArrangement, error) { return c.lc.Arrangement(c.ctx, c.tok, c.page) })},
+			Summary:  "How the viewer has arranged a screen: its panels in order, with hidden ones, and the viewer's saved setups",
+			layoutDo: func(c lcall) (modulekit.LayoutArrangement, error) { return c.lc.Arrangement(c.ctx, c.tok, c.page) }},
 		{Method: "POST", Path: "/api/layouts/{page}/panels/{panel}/{op}", OperationID: "changeScreenPanel", Status: http.StatusOK,
 			Summary:  "Move, hide, or show one panel of a screen for the viewer: op is hide, show, up, down, side, or main",
 			Body:     map[string]any{"past": str("Optional: the shown panel to move past, from getScreenLayout")},
 			Optional: true,
-			h: s.layoutCall(func(c lcall) (modulekit.LayoutArrangement, error) {
+			layoutDo: func(c lcall) (modulekit.LayoutArrangement, error) {
 				return c.lc.PanelOp(c.ctx, c.tok, c.page, c.r.PathValue("panel"), c.r.PathValue("op"), c.in["past"])
-			})},
+			}},
 		{Method: "POST", Path: "/api/layouts/{page}/setups", OperationID: "saveScreenSetup", Status: http.StatusOK,
 			Summary: "Save the viewer's current arrangement of a screen as a named setup",
 			Body: map[string]any{
@@ -40,53 +43,57 @@ func (s *Server) layoutRoutes() []route {
 				"default": map[string]any{"type": "boolean", "description": "Make it the viewer's default for this screen"},
 			},
 			Required: []string{"name"},
-			h: s.layoutCall(func(c lcall) (modulekit.LayoutArrangement, error) {
-				return c.lc.SaveSetup(c.ctx, c.tok, c.page, strings.TrimSpace(c.in["name"]), c.in["default"] == "true" || c.in["default"] == "on")
-			})},
+			layoutDo: func(c lcall) (modulekit.LayoutArrangement, error) {
+				return c.lc.SaveSetup(c.ctx, c.tok, c.page, strings.TrimSpace(c.in["name"]), c.in["default"] == "true")
+			}},
 		{Method: "POST", Path: setupPath + "/apply", OperationID: "openScreenSetup", Status: http.StatusOK,
 			Summary: "Open one of the viewer's saved setups of a screen, or the standard layout (the last of getScreenLayout's reset_options)",
 			Body:    map[string]any{}, Optional: true,
-			h: s.layoutCall(func(c lcall) (modulekit.LayoutArrangement, error) {
+			layoutDo: func(c lcall) (modulekit.LayoutArrangement, error) {
 				return c.lc.ApplySetup(c.ctx, c.tok, c.page, c.setup())
-			})},
+			}},
 		{Method: "POST", Path: setupPath + "/default", OperationID: "defaultScreenSetup", Status: http.StatusOK,
 			Summary: "Make a saved setup the viewer's default for a screen and open it",
 			Body:    map[string]any{}, Optional: true,
-			h: s.layoutCall(func(c lcall) (modulekit.LayoutArrangement, error) {
+			layoutDo: func(c lcall) (modulekit.LayoutArrangement, error) {
 				return c.lc.DefaultSetup(c.ctx, c.tok, c.page, c.setup())
-			})},
+			}},
 		{Method: "POST", Path: setupPath + "/rename", OperationID: "renameScreenSetup", Status: http.StatusOK,
 			Summary:  "Rename one of the viewer's saved setups of a screen",
 			Body:     map[string]any{"name": str("The new name, one line")},
 			Required: []string{"name"},
-			h: s.layoutCall(func(c lcall) (modulekit.LayoutArrangement, error) {
+			layoutDo: func(c lcall) (modulekit.LayoutArrangement, error) {
 				return c.lc.RenameSetup(c.ctx, c.tok, c.page, strings.TrimSpace(c.in["name"]), c.setup())
-			})},
+			}},
 		{Method: "POST", Path: setupPath + "/overwrite", OperationID: "overwriteScreenSetup", Status: http.StatusOK,
 			Summary: "Replace a saved setup with the viewer's current arrangement of the screen",
 			Body:    map[string]any{}, Optional: true,
-			h: s.layoutCall(func(c lcall) (modulekit.LayoutArrangement, error) {
+			layoutDo: func(c lcall) (modulekit.LayoutArrangement, error) {
 				return c.lc.OverwriteSetup(c.ctx, c.tok, c.page, c.setup())
-			})},
+			}},
 		{Method: "DELETE", Path: setupPath, OperationID: "deleteScreenSetup", Status: http.StatusOK,
 			Summary: "Delete one of the viewer's saved setups of a screen",
-			h: s.layoutCall(func(c lcall) (modulekit.LayoutArrangement, error) {
+			layoutDo: func(c lcall) (modulekit.LayoutArrangement, error) {
 				return c.lc.DeleteSetup(c.ctx, c.tok, c.page, c.setup())
-			})},
+			}},
 		{Method: "POST", Path: "/api/layouts/{page}/reset", OperationID: "resetScreenLayout", Status: http.StatusOK,
 			Summary: "Put a screen back to a setup exactly as it was saved: setup_id, or left out for the viewer's default, else the standard layout",
 			Body:    map[string]any{"setup_id": str("Optional: a setup id from getScreenLayout's reset_options")}, Optional: true,
-			h: s.layoutCall(func(c lcall) (modulekit.LayoutArrangement, error) {
+			layoutDo: func(c lcall) (modulekit.LayoutArrangement, error) {
 				return c.lc.Reset(c.ctx, c.tok, c.page, modulekit.ID(c.in["setup_id"]))
-			})},
+			}},
 		{Method: "POST", Path: "/api/layouts/{page}/role-layout", OperationID: "setScreenRoleLayout", Status: http.StatusOK,
 			Summary:  "Save the viewer's current arrangement as the layout a role starts from. Togavsu allows this for admins only",
 			Body:     map[string]any{"role": str("The role, such as staff or attorney, from getScreenLayout's roles")},
 			Required: []string{"role"},
-			h: s.layoutCall(func(c lcall) (modulekit.LayoutArrangement, error) {
+			layoutDo: func(c lcall) (modulekit.LayoutArrangement, error) {
 				return c.lc.SetRoleLayout(c.ctx, c.tok, c.page, c.in["role"])
-			})},
+			}},
 	}
+	for i := range rs {
+		rs[i].h = s.layoutCall(rs[i].Body, rs[i].layoutDo)
+	}
+	return rs
 }
 
 // lcall is one layout call: the viewer's context token, the page, the request and its
@@ -115,9 +122,10 @@ func layoutPageIDs() []string {
 	return ids
 }
 
-// layoutCall makes one layout endpoint: it checks the page, reads the body, calls the
-// core as the viewer, and answers the core's JSON unchanged.
-func (s *Server) layoutCall(do func(lcall) (modulekit.LayoutArrangement, error)) func(http.ResponseWriter, *http.Request, viewer) {
+// layoutCall makes one layout endpoint: it checks the page, reads the body against the
+// fields the route declares (body, as in the OpenAPI document), calls the core as the
+// viewer within layoutWait, and answers the core's JSON unchanged.
+func (s *Server) layoutCall(body map[string]any, do func(lcall) (modulekit.LayoutArrangement, error)) func(http.ResponseWriter, *http.Request, viewer) {
 	return func(w http.ResponseWriter, r *http.Request, v viewer) {
 		page := r.PathValue("page")
 		declaredLayout(page)
@@ -128,7 +136,7 @@ func (s *Server) layoutCall(do func(lcall) (modulekit.LayoutArrangement, error))
 		in := input{}
 		if r.Method == http.MethodPost {
 			var err error
-			if in, err = readInput(r); err != nil {
+			if in, err = readLayoutInput(r, body); err != nil {
 				s.fail(w, r, err)
 				return
 			}
@@ -136,7 +144,14 @@ func (s *Server) layoutCall(do func(lcall) (modulekit.LayoutArrangement, error))
 		rec := &coreAnswer{key: r.Header.Get(idemHeader)}
 		lc := s.layoutClient()
 		lc.HTTP = rec.client(s.c.HTTP)
-		if _, err := do(lcall{ctx: r.Context(), r: r, tok: v.Token, page: page, in: in, lc: lc}); err != nil {
+		// A core that takes the call and never answers gets layoutWait, then the agent
+		// gets the module's "can't reach Togavsu" answer to retry.
+		ctx, cancel := context.WithTimeout(r.Context(), layoutWait)
+		defer cancel()
+		if _, err := do(lcall{ctx: ctx, r: r, tok: v.Token, page: page, in: in, lc: lc}); err != nil {
+			if ra := rec.retryAfter; ra != "" {
+				w.Header().Set("Retry-After", ra)
+			}
 			s.failLayout(w, r, err, rec.body)
 			return
 		}
@@ -163,6 +178,8 @@ var layoutErrors = map[string]struct {
 	"idempotency_conflict": {http.StatusConflict, "idempotency_conflict"},
 	// The module lacks a layouts permission the firm hasn't approved.
 	"scope_denied": {http.StatusForbidden, "scope_denied"},
+	// The core's per-token request limit: try again after Retry-After.
+	"rate_limited": {http.StatusTooManyRequests, "rate_limited"},
 }
 
 // failLayout answers a refused layout call in the module's error shape, with the core's
@@ -211,6 +228,8 @@ const idemHeader = "Idempotency-Key"
 type coreAnswer struct {
 	body []byte
 	key  string
+	// retryAfter is the core's Retry-After on a refusal, passed on to the caller.
+	retryAfter string
 }
 
 func (a *coreAnswer) client(base *http.Client) *http.Client {
@@ -237,6 +256,7 @@ func (a *coreAnswer) client(base *http.Client) *http.Client {
 			return nil, err
 		}
 		a.body = raw
+		a.retryAfter = res.Header.Get("Retry-After")
 		res.Body = io.NopCloser(bytes.NewReader(raw))
 		return res, nil
 	})
@@ -246,3 +266,95 @@ func (a *coreAnswer) client(base *http.Client) *http.Client {
 type roundTrip func(*http.Request) (*http.Response, error)
 
 func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// Layout request bodies. Each field is checked against the type the route declares
+// (string or boolean), and a field the route doesn't declare is refused, so a malformed
+// call is a validation error and never a different layout change: a reset with an
+// object for setup_id would otherwise reset to the default. A null is the same as
+// leaving the field out.
+
+// errLayoutBody is a layout body that isn't a JSON object.
+var errLayoutBody = unprocessable("the request body must be a JSON object")
+
+// fieldType is the JSON type a route's body schema gives a field.
+func fieldType(body map[string]any, name string) (string, bool) {
+	f, ok := body[name].(map[string]any)
+	if !ok {
+		return "", false
+	}
+	t, _ := f["type"].(string)
+	return t, true
+}
+
+// readLayoutInput reads a layout call's body (JSON or a form) into input, checking each
+// field against body. Booleans come out as "true" or "false".
+func readLayoutInput(r *http.Request, body map[string]any) (input, error) {
+	out := input{}
+	ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if ct != "application/json" {
+		if err := r.ParseForm(); err != nil {
+			return nil, unprocessable("the form could not be read")
+		}
+		for k, vs := range r.PostForm {
+			if k == modulekit.ContextParam || k == "csrf" || strings.HasPrefix(k, "_") || len(vs) == zero {
+				continue
+			}
+			t, ok := fieldType(body, k)
+			if !ok {
+				return nil, unprocessable("this call takes no field " + strconv.Quote(k))
+			}
+			v := vs[len(vs)-one]
+			if t == "boolean" {
+				switch v {
+				case "true", "on":
+					v = "true"
+				case "false", "":
+					v = "false"
+				default:
+					return nil, unprocessable(k + " must be true or false")
+				}
+			}
+			out[k] = v
+		}
+		return out, nil
+	}
+	var raw any
+	dec := json.NewDecoder(io.LimitReader(r.Body, formBytes))
+	if err := dec.Decode(&raw); err != nil {
+		if errors.Is(err, io.EOF) {
+			return out, nil
+		}
+		return nil, unprocessable("the request body is not valid JSON")
+	}
+	if raw == nil {
+		return out, nil
+	}
+	obj, ok := raw.(map[string]any)
+	if !ok {
+		return nil, errLayoutBody
+	}
+	for k, v := range obj {
+		t, ok := fieldType(body, k)
+		if !ok {
+			return nil, unprocessable("this call takes no field " + strconv.Quote(k))
+		}
+		if v == nil {
+			continue
+		}
+		switch t {
+		case "boolean":
+			b, ok := v.(bool)
+			if !ok {
+				return nil, unprocessable(k + " must be true or false")
+			}
+			out[k] = strconv.FormatBool(b)
+		default:
+			sv, ok := v.(string)
+			if !ok {
+				return nil, unprocessable(k + " must be a string")
+			}
+			out[k] = sv
+		}
+	}
+	return out, nil
+}
