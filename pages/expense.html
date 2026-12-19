@@ -19,6 +19,11 @@
 {{template "hidden" .Base}}
 <input type="hidden" name="_return" value="/trips">
 <input type="hidden" name="amount_cents" value="{{.Q.AmountCents}}">
+{{if not (.Shows "review")}}<table class="review" id="save-summary">
+<tr><th>Matter</th><td>{{.Q.Trip.Matter}}</td></tr>
+<tr><th>Amount</th><td><strong>{{.Q.Amount}}</strong></td></tr>
+<tr><th>Description</th><td>{{.Q.Description}}</td></tr>
+</table>{{end}}
 {{if .Q.ExpenseTypes}}<label>Expense type <select name="expense_type_id" required>
 <option value="">Pick an expense type</option>
 {{range .Q.ExpenseTypes}}<option value="{{.ID}}"{{if eq .ID $.Q.ExpenseTypeID}} selected{{end}}>{{.Name}}</option>

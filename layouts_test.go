@@ -93,7 +93,11 @@ func drawn(t *testing.T, s *Server, r *http.Request, name, page string) ([]strin
 		pd := &expensePageData{Base: base, Q: quote{Trip: trip{ID: "t-1", Date: "2026-12-01", From: "Testville", To: "Testcounty courthouse", Miles: "12.5"}, Amount: "$8.75"}}
 		data, bp = pd, &pd.Base
 	}
-	sc, err := drawScreen(s.layout(r, page), name, data)
+	tok := r.URL.Query().Get("context")
+	if tok == "" {
+		tok = r.Header.Get(contextHeader)
+	}
+	sc, err := drawScreen(s.layout(r, page, tok), name, bp, data)
 	if err != nil {
 		t.Fatal(err)
 	}

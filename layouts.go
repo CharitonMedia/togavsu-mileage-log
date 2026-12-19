@@ -2,9 +2,13 @@ package mileagelog
 
 import (
 	"bytes"
+	"context"
 	"html/template"
 	"net/http"
+	"net/url"
+	"strings"
 	"sync"
+	"time"
 
 	"github.com/CharitonMedia/togavsu/pkg/modulekit"
 )
@@ -24,12 +28,40 @@ func (s *Server) layoutClient() modulekit.LayoutClient {
 	return modulekit.LayoutClient{Core: s.c.Core, Token: s.c.Token, Module: ID, HTTP: s.c.HTTP}
 }
 
+// layoutWait is how long a screen waits for the core to answer its layout read before
+// it draws the panels in the manifest's order with no setup bar. A core that takes the
+// request and never answers would otherwise hold the screen blank, because the module's
+// HTTP client has no overall timeout. It bounds only the layout read; the screen's data
+// reads keep the request's context.
+var layoutWait = time.Duration(int64(three) * nanosPerSecond)
+
+// errOtherViewer is a layout form whose context field names someone other than the
+// viewer the module checked.
+var errOtherViewer = &inputError{Status: http.StatusForbidden, Code: "forbidden", Msg: "This form is for a different sign-in. Reload the page and try again."}
+
 // layoutForms takes the setup bar's and Customize buttons' posts. The viewer must be one
-// the module serves, as on every screen; the core then changes that viewer's layout
-// only.
+// the module serves, as on every screen, and the form's context field must be that same
+// viewer's token: the kit changes the layout of the person the form names, so a form
+// naming anyone else is refused before it reaches the core.
 func (s *Server) layoutForms() http.HandlerFunc {
 	h := modulekit.LayoutFormHandler(s.layoutClient())
-	return s.guard(func(w http.ResponseWriter, r *http.Request, _ viewer) { h.ServeHTTP(w, r) })
+	return s.guard(func(w http.ResponseWriter, r *http.Request, v viewer) {
+		if err := r.ParseForm(); err != nil || r.PostFormValue(modulekit.ContextParam) != v.Token {
+			s.render(w, errOtherViewer.Status, "error", map[string]any{"Status": errOtherViewer.Status,
+				"Body": map[string]any{"code": errOtherViewer.Code, "message": errOtherViewer.Msg}})
+			return
+		}
+		// The way back names the token the page opened with, which may have run out since
+		// (pages/app.js refreshes it every minute). Send the frame back with the token this
+		// post was checked with, so the screen opens after the change.
+		if back, err := url.Parse(r.PostFormValue("back")); err == nil && back.Query().Has(modulekit.ContextParam) {
+			q := back.Query()
+			q.Set(modulekit.ContextParam, v.Token)
+			back.RawQuery = q.Encode()
+			r.PostForm.Set("back", back.String())
+		}
+		h.ServeHTTP(w, r)
+	})
 }
 
 // screenLayout is one screen's layout: the viewer's arrangement when the core answers
@@ -62,27 +94,23 @@ func (l screenLayout) HiddenPanels(tab string) template.HTML {
 }
 
 // layout reads the viewer's arrangement of page, or the manifest's order when the core
-// can't answer.
-func (s *Server) layout(r *http.Request, page string) screenLayout {
-	// The kit reads the context token, and the forms' way back, from the address. A
-	// request that carries the token in a header or form field gets it put there, and
-	// the one-time note of a form post ("Trip logged.") comes off, so a layout change
-	// doesn't show it again. Every other part of the address (matter_id, the trip in
-	// the path) stays, so Customize returns to the same screen.
+// can't answer within layoutWait. tok is the context token the module's guard verified;
+// the kit reads it, and the forms' way back, from the address, so it goes there in place
+// of whatever the address carried (a request with the token in a header only gets it
+// added). The one-time note of a form post ("Trip logged.") comes off, so a layout change
+// doesn't show it again. Every other part of the address (matter_id, the trip in the
+// path) stays, so Customize returns to the same screen.
+func (s *Server) layout(r *http.Request, page, tok string) screenLayout {
 	q := r.URL.Query()
-	if q.Get(modulekit.ContextParam) == "" {
-		if tok := contextToken(r); tok != "" {
-			q.Set(modulekit.ContextParam, tok)
-		}
-	}
+	q.Set(modulekit.ContextParam, tok)
 	q.Del("note")
-	if q.Encode() != r.URL.RawQuery {
-		u := *r.URL
-		u.RawQuery = q.Encode()
-		r = r.Clone(r.Context())
-		r.URL = &u
-	}
-	v, err := modulekit.LayoutViewFor(r, s.layoutClient(), page, layoutAction)
+	ctx, cancel := context.WithTimeout(r.Context(), layoutWait)
+	defer cancel()
+	u := *r.URL
+	u.RawQuery = q.Encode()
+	lr := r.Clone(ctx)
+	lr.URL = &u
+	v, err := modulekit.LayoutViewFor(lr, s.layoutClient(), page, layoutAction)
 	if err == nil {
 		return screenLayout{LayoutView: v, live: true}
 	}
@@ -145,16 +173,46 @@ type drawnScreen struct {
 }
 
 // drawScreen draws each shown panel of l from the template named <name>-<panel id>,
-// with data as the panel's data. Hidden panels are not drawn.
-func drawScreen(l screenLayout, name string, data any) (*drawnScreen, error) {
+// with data as the panel's data; base is data's Base, told first which panels show.
+// Hidden panels are not drawn, and neither is a panel whose body draws nothing, so the
+// Customize buttons move a panel only past panels the viewer can see.
+func drawScreen(l screenLayout, name string, base *Base, data any) (*drawnScreen, error) {
+	return drawScreenWith(pages, l, name, base, data)
+}
+
+// drawScreenWith is drawScreen with the panel templates taken from set.
+func drawScreenWith(set *template.Template, l screenLayout, name string, base *Base, data any) (*drawnScreen, error) {
+	base.shown = map[string]bool{}
+	for _, p := range l.Arrangement.Panels {
+		base.shown[p.ID] = !p.Hidden
+	}
+	bodies := map[string]template.HTML{}
+	for _, p := range l.Arrangement.Panels {
+		if p.Hidden {
+			continue
+		}
+		var buf bytes.Buffer
+		if err := set.ExecuteTemplate(&buf, name+"-"+p.ID, data); err != nil {
+			return nil, err
+		}
+		if strings.TrimSpace(buf.String()) == "" {
+			base.shown[p.ID] = false
+			continue
+		}
+		bodies[p.ID] = template.HTML(buf.String())
+	}
+	// The buttons are worked out on the panels that are drawn.
+	drawnView := l
+	drawnView.Arrangement.Panels = nil
+	for _, p := range l.Arrangement.Panels {
+		if _, ok := bodies[p.ID]; ok || p.Hidden {
+			drawnView.Arrangement.Panels = append(drawnView.Arrangement.Panels, p)
+		}
+	}
 	out := &drawnScreen{Bar: l.Bar(), Hidden: l.HiddenPanels("")}
 	for _, side := range []bool{false, true} {
-		for _, p := range l.Column("", side) {
-			var buf bytes.Buffer
-			if err := pages.ExecuteTemplate(&buf, name+"-"+p.ID, data); err != nil {
-				return nil, err
-			}
-			d := drawnPanel{ID: p.ID, Title: p.Title, Buttons: l.Buttons(p.ID), Body: template.HTML(buf.String())}
+		for _, p := range drawnView.Column("", side) {
+			d := drawnPanel{ID: p.ID, Title: p.Title, Buttons: drawnView.Buttons(p.ID), Body: bodies[p.ID]}
 			if side {
 				out.Side = append(out.Side, d)
 			} else {

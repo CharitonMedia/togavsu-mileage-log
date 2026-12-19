@@ -39,6 +39,15 @@
   function apply(token) {
     var fields = document.querySelectorAll("input[name=context]");
     for (var i = 0; i < fields.length; i++) fields[i].value = token;
+    // The layout forms' way back carries the token too: after a change the frame goes
+    // there, so it must name the fresh token, not the one the page opened with.
+    var backs = document.querySelectorAll("input[name=back]");
+    for (var k = 0; k < backs.length; k++) {
+      var b = new URL(backs[k].value, "http://frame.invalid");
+      if (!b.searchParams.has("context")) continue;
+      b.searchParams.set("context", token);
+      backs[k].value = b.pathname + b.search + b.hash;
+    }
     var links = document.querySelectorAll("a[href*='context=']");
     for (var j = 0; j < links.length; j++) {
       var href = links[j].getAttribute("href");
