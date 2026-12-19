@@ -1,9 +1,11 @@
 {{define "trips"}}{{template "head" .}}
-{{if not .Rate.Set}}<p class="problem" id="rate-missing">{{if .Rate.Broken}}The mileage rate setting isn't a dollar amount, so trips can't become expenses yet. An admin can fix it under Administrative, Modules and marketplace, Mileage Log settings.{{else}}No mileage rate is set, so trips can't become expenses yet. An admin sets the firm's rate under Administrative, Modules and marketplace, Mileage Log settings. You can still log trips.{{end}}</p>
-{{else}}<p class="note">The firm's rate is {{rate .Rate.Mills}} per mile.</p>{{end}}
+{{template "panels" .}}
+{{template "foot" .}}{{end}}
 
-<h2>Log a trip</h2>
-<form method="post" action="{{prefix}}/api/trips" class="trip" id="trip-form" data-rate-mills="{{if .Rate.Set}}{{.Rate.Mills}}{{end}}">
+{{define "trips-rate"}}{{if not .Rate.Set}}<p class="problem" id="rate-missing">{{if .Rate.Broken}}The mileage rate setting isn't a dollar amount, so trips can't become expenses yet. An admin can fix it under Administrative, Modules and marketplace, Mileage Log settings.{{else}}No mileage rate is set, so trips can't become expenses yet. An admin sets the firm's rate under Administrative, Modules and marketplace, Mileage Log settings. You can still log trips.{{end}}</p>
+{{else}}<p class="note">The firm's rate is {{rate .Rate.Mills}} per mile.</p>{{end}}{{end}}
+
+{{define "trips-form"}}<form method="post" action="{{prefix}}/api/trips" class="trip" id="trip-form" data-rate-mills="{{if .Rate.Set}}{{.Rate.Mills}}{{end}}">
 {{template "hidden" .Base}}
 <input type="hidden" name="_return" value="/trips">
 <label>Date <input type="date" name="date" required data-today></label>
@@ -17,10 +19,9 @@
 <label>Purpose <input type="text" name="purpose" required maxlength="500" autocomplete="off"></label>
 <p class="amount" data-amount aria-live="polite"></p>
 <button type="submit">Log trip</button>
-</form>
+</form>{{end}}
 
-<h2>Your trips</h2>
-{{if .Trips}}<table>
+{{define "trips-trips"}}{{if .Trips}}<table>
 <thead><tr><th>Date</th><th>Matter</th><th>Trip</th><th>Miles</th><th>Amount</th><th></th></tr></thead>
 <tbody>
 {{range .Trips}}<tr>
@@ -34,5 +35,4 @@
 </tr>
 {{end}}</tbody>
 </table>
-{{else}}<p class="note">No trips yet.</p>{{end}}
-{{template "foot" .}}{{end}}
+{{else}}<p class="note">No trips yet.</p>{{end}}{{end}}

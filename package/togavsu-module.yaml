@@ -2,7 +2,7 @@
 # into an expense on that matter at the firm's own mileage rate.
 id: mileage-log
 name: Mileage Log
-version: "1.0.1"
+version: "1.0.2"
 author: Chariton Media
 homepage: https://github.com/CharitonMedia/togavsu-mileage-log
 license: Same as Togavsu
@@ -33,6 +33,25 @@ sidebar:
     section: money
     icon: receipt
     order: 250
+# Screens each firm user can arrange: move, hide, and save panels as setups. Panels are
+# listed in the order the screen draws them before anyone changes it.
+layout_pages:
+  - id: trips
+    title: Mileage Log
+    panels:
+      - id: rate
+        title: Mileage rate
+      - id: form
+        title: Log a trip
+      - id: trips
+        title: Your trips
+  - id: expense
+    title: Make expense
+    panels:
+      - id: review
+        title: Review the expense
+      - id: save
+        title: Save expense
 settings:
   - key: rate_per_mile
     label: Mileage rate in dollars per mile, up to three decimal places. Blank means no rate is set, and no mileage expenses can be made.
@@ -60,6 +79,7 @@ help:
         - The amount is the miles times the rate, rounded to the cent. If the firm has expense markup turned on, Togavsu adds it when the expense is saved, the same as any other expense.
         - A trip that is already an expense can't be changed or deleted here. Change the expense on the matter instead.
         - Only people who can add expenses to a matter can log trips. Accountant and client sign-ins can't use it.
+        - Each person can arrange these screens. Click **Customize** to move or hide panels, and **Save as** to keep a setup.
 
         See **Agent endpoints** for the JSON API and how to call it.
 

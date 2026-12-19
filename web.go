@@ -263,6 +263,19 @@ var pages = template.Must(template.New("pages").Funcs(template.FuncMap{
 	"deref":   func(p *int64) int64 { return *p },
 }).ParseFS(pagesFS, "pages/*.html"))
 
+// screen draws a page whose panels the viewer arranges: layoutPage is its layout_pages
+// id, and each panel's body is the template <name>-<panel id>, given data.
+func (s *Server) screen(w http.ResponseWriter, r *http.Request, name, layoutPage string, base *Base, data any) {
+	sc, err := drawScreen(s.layout(r, layoutPage), name, data)
+	if err != nil {
+		s.c.Log.Printf("mileage-log: page %s: %v", name, err)
+		http.Error(w, "the page could not be drawn", http.StatusInternalServerError)
+		return
+	}
+	base.Screen = sc
+	s.render(w, http.StatusOK, name, data)
+}
+
 func (s *Server) render(w http.ResponseWriter, status int, name string, data any) {
 	var buf bytes.Buffer
 	if err := pages.ExecuteTemplate(&buf, name, data); err != nil {
@@ -303,6 +316,8 @@ type Base struct {
 	Context string
 	CSRF    string
 	Note    string
+	// Screen is the page's panels in the viewer's order (layouts.go).
+	Screen *drawnScreen
 }
 
 func (s *Server) base(r *http.Request, v viewer, title string) Base {

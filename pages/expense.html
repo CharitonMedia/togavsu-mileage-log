@@ -1,5 +1,9 @@
 {{define "expense"}}{{template "head" .}}
-<p>Nothing is saved until you press <strong>Save expense</strong>.</p>
+{{template "panels" .}}
+<p><a href="{{link .Context "/trips"}}">Back to Mileage Log</a></p>
+{{template "foot" .}}{{end}}
+
+{{define "expense-review"}}<p>Nothing is saved until you press <strong>Save expense</strong>.</p>
 <table class="review">
 <tr><th>Matter</th><td>{{.Q.Trip.Matter}}</td></tr>
 <tr><th>Date</th><td>{{.Q.Trip.Date}}</td></tr>
@@ -9,8 +13,9 @@
 <tr><th>Amount</th><td><strong id="amount">{{.Q.Amount}}</strong></td></tr>
 <tr><th>Description</th><td>{{.Q.Description}}</td></tr>
 </table>
-<p class="note">{{.Q.MarkupNote}}</p>
-<form method="post" action="{{prefix}}/api/trips/{{.Q.Trip.ID}}/expense">
+<p class="note">{{.Q.MarkupNote}}</p>{{end}}
+
+{{define "expense-save"}}<form method="post" action="{{prefix}}/api/trips/{{.Q.Trip.ID}}/expense">
 {{template "hidden" .Base}}
 <input type="hidden" name="_return" value="/trips">
 <input type="hidden" name="amount_cents" value="{{.Q.AmountCents}}">
@@ -22,6 +27,4 @@
 <label><input type="checkbox" name="billable" value="true" checked> Billable to the client</label>
 <button type="submit">Save expense</button>
 {{else}}<p class="problem">The firm has no active expense types. An admin adds one under Expenses before trips can become expenses.</p>{{end}}
-</form>
-<p><a href="{{link .Context "/trips"}}">Back to Mileage Log</a></p>
-{{template "foot" .}}{{end}}
+</form>{{end}}
