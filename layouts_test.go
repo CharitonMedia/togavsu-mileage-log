@@ -22,6 +22,9 @@ type layoutCore struct {
 	mu    sync.Mutex
 	pages map[string]*modulekit.LayoutArrangement
 	calls []string
+	// moduleTok and viewTok are the module's token and a staff user's context token,
+	// made fresh for each test.
+	moduleTok, viewTok string
 }
 
 func (c *layoutCore) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -68,10 +71,10 @@ func (c *layoutCore) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func newLayoutCore(t *testing.T) (*layoutCore, *Server) {
 	t.Helper()
-	c := &layoutCore{pages: map[string]*modulekit.LayoutArrangement{}}
+	c := &layoutCore{pages: map[string]*modulekit.LayoutArrangement{}, moduleTok: testToken(t, "module"), viewTok: testToken(t, "ctx")}
 	srv := httptest.NewServer(c)
 	t.Cleanup(srv.Close)
-	return c, New(Config{Core: srv.URL, Token: "module-token"})
+	return c, New(Config{Core: srv.URL, Token: c.moduleTok})
 }
 
 var panelIDs = regexp.MustCompile(`<section class="card panel" id="panel-([a-z-]+)">`)
@@ -124,12 +127,12 @@ func declaredIDs(page string) []string {
 // Every staff screen is declared in the manifest and draws its panels in the declared
 // order, with the setup bar, when no one has changed it.
 func TestScreensDrawDeclaredOrder(t *testing.T) {
-	_, s := newLayoutCore(t)
+	c, s := newLayoutCore(t)
 	for _, sc := range screens {
 		if len(declaredLayout(sc.page).Panels) < one+one {
 			t.Fatalf("%s: the manifest declares %d panels", sc.page, len(declaredLayout(sc.page).Panels))
 		}
-		ids, html := drawn(t, s, httptest.NewRequest(http.MethodGet, "/"+sc.name+"?context=ctx-staff", nil), sc.name, sc.page)
+		ids, html := drawn(t, s, httptest.NewRequest(http.MethodGet, "/"+sc.name+"?context="+c.viewTok, nil), sc.name, sc.page)
 		if !slices.Equal(ids, declaredIDs(sc.page)) {
 			t.Fatalf("%s drew %v, want %v", sc.page, ids, declaredIDs(sc.page))
 		}
@@ -152,24 +155,24 @@ func TestLayoutFormRoundTrip(t *testing.T) {
 		return w
 	}
 	screen := func() []string {
-		ids, _ := drawn(t, s, httptest.NewRequest(http.MethodGet, "/trips?context=ctx-staff", nil), "trips", "trips")
+		ids, _ := drawn(t, s, httptest.NewRequest(http.MethodGet, "/trips?context="+c.viewTok, nil), "trips", "trips")
 		return ids
 	}
 	if got := screen(); !slices.Equal(got, []string{"rate", "form", "trips"}) {
 		t.Fatalf("before: %v", got)
 	}
-	back := "/m/mileage-log/trips?context=ctx-staff"
-	w := post("panel", url.Values{"context": {"ctx-staff"}, "page": {"trips"}, "back": {back}, "panel": {"trips"}, "op": {"up"}, "past": {"form"}, "edit": {"1"}})
+	back := "/m/mileage-log/trips?context=" + c.viewTok
+	w := post("panel", url.Values{"context": {c.viewTok}, "page": {"trips"}, "back": {back}, "panel": {"trips"}, "op": {"up"}, "past": {"form"}, "edit": {"1"}})
 	if loc := w.Header().Get("Location"); w.Code != http.StatusSeeOther || !strings.HasPrefix(loc, "/m/mileage-log/trips?") || !strings.Contains(loc, "edit=1") {
 		t.Fatalf("panel post: %d %s", w.Code, loc)
 	}
-	if last := c.calls[len(c.calls)-1]; last != "POST /api/v1/modules/mileage-log/layout-pages/trips/panels/trips/up Bearer module-token ctx-staff" {
+	if last := c.calls[len(c.calls)-1]; last != "POST /api/v1/modules/mileage-log/layout-pages/trips/panels/trips/up Bearer "+c.moduleTok+" "+c.viewTok {
 		t.Fatalf("core call: %s", last)
 	}
 	if got := screen(); !slices.Equal(got, []string{"rate", "trips", "form"}) {
 		t.Fatalf("after move: %v", got)
 	}
-	post("panel", url.Values{"context": {"ctx-staff"}, "page": {"trips"}, "back": {back}, "panel": {"rate"}, "op": {"hide"}})
+	post("panel", url.Values{"context": {c.viewTok}, "page": {"trips"}, "back": {back}, "panel": {"rate"}, "op": {"hide"}})
 	if got := screen(); !slices.Equal(got, []string{"trips", "form"}) {
 		t.Fatalf("after hide: %v", got)
 	}
@@ -185,11 +188,26 @@ func TestLayoutFormRoundTrip(t *testing.T) {
 func TestScreensFallBackWithNoCore(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	srv.Close()
-	s := New(Config{Core: srv.URL, Token: "module-token"})
+	s := New(Config{Core: srv.URL, Token: testToken(t, "module")})
 	for _, sc := range screens {
-		ids, html := drawn(t, s, httptest.NewRequest(http.MethodGet, "/"+sc.name+"?context=ctx-staff&edit=1", nil), sc.name, sc.page)
+		ids, html := drawn(t, s, httptest.NewRequest(http.MethodGet, "/"+sc.name+"?context="+testToken(t, "ctx")+"&edit=1", nil), sc.name, sc.page)
 		if !slices.Equal(ids, declaredIDs(sc.page)) || strings.Contains(html, "page-setups") || strings.Contains(html, "panel-ops") {
 			t.Fatalf("%s fallback drew %v", sc.page, ids)
 		}
+	}
+}
+
+// Customize returns to the same screen: the forms' way back keeps the matter picked in
+// the address and drops the one-time note a trip post left.
+func TestLayoutReturnKeepsScreenState(t *testing.T) {
+	c, s := newLayoutCore(t)
+	_, html := drawn(t, s, httptest.NewRequest(http.MethodGet, "/trips?context="+c.viewTok+"&matter_id=m-synthetic&note=logged", nil), "trips", "trips")
+	m := regexp.MustCompile(`name="back" value="([^"]*)"`).FindStringSubmatch(html)
+	if m == nil {
+		t.Fatal("no back field")
+	}
+	back, err := url.Parse(strings.ReplaceAll(m[one], "&amp;", "&"))
+	if err != nil || back.Path != "/m/mileage-log/trips" || back.Query().Get("matter_id") != "m-synthetic" || back.Query().Get("context") != c.viewTok || back.Query().Has("note") {
+		t.Fatalf("back = %s", m[one])
 	}
 }
