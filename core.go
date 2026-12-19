@@ -28,6 +28,8 @@ type coreError struct {
 	Code   string
 	Detail string
 	Path   string
+	// RetryAfter is the core's Retry-After header on a rate_limited refusal.
+	RetryAfter string
 }
 
 func (e *coreError) Error() string {
@@ -45,7 +47,7 @@ func readProblem(resp *http.Response, path string) error {
 	if p.Detail == "" {
 		p.Detail = p.Message
 	}
-	return &coreError{Status: resp.StatusCode, Code: p.Code, Detail: p.Detail, Path: path}
+	return &coreError{Status: resp.StatusCode, Code: p.Code, Detail: p.Detail, Path: path, RetryAfter: resp.Header.Get("Retry-After")}
 }
 
 // success reports a 2xx status.

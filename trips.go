@@ -181,8 +181,9 @@ func (s *Server) tripsPage(w http.ResponseWriter, r *http.Request, v viewer) {
 		s.fail(w, r, err)
 		return
 	}
-	s.render(w, http.StatusOK, "trips", tripsPageData{Base: s.base(r, v, "Mileage Log"), Rate: rt, Matters: ms,
-		Pick: r.URL.Query().Get("matter_id"), Trips: ts})
+	pd := &tripsPageData{Base: s.base(r, v, "Mileage Log"), Rate: rt, Matters: ms,
+		Pick: r.URL.Query().Get("matter_id"), Trips: ts}
+	s.screen(w, r, "trips", "trips", &pd.Base, pd)
 }
 
 // listTrips is GET /api/trips: the viewer's trips, newest first, with the firm's rate.
@@ -389,7 +390,8 @@ func (s *Server) expensePage(w http.ResponseWriter, r *http.Request, v viewer) {
 		s.fail(w, r, err)
 		return
 	}
-	s.render(w, http.StatusOK, "expense", expensePageData{Base: s.base(r, v, "Make expense"), Q: q})
+	pd := &expensePageData{Base: s.base(r, v, "Make expense"), Q: q}
+	s.screen(w, r, "expense", "expense", &pd.Base, pd)
 }
 
 // quoteAPI is GET /api/trips/{id}/quote: the same review as JSON.
