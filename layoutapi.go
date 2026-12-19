@@ -133,7 +133,7 @@ func (s *Server) layoutCall(do func(lcall) (modulekit.LayoutArrangement, error))
 				return
 			}
 		}
-		rec := &coreAnswer{}
+		rec := &coreAnswer{key: r.Header.Get(idemHeader)}
 		lc := s.layoutClient()
 		lc.HTTP = rec.client(s.c.HTTP)
 		if _, err := do(lcall{ctx: r.Context(), r: r, tok: v.Token, page: page, in: in, lc: lc}); err != nil {
@@ -157,6 +157,12 @@ var layoutErrors = map[string]struct {
 	"not_found":       {http.StatusNotFound, "not_found"},
 	"layout_limit":    {http.StatusConflict, "layout_limit"},
 	"unauthenticated": {http.StatusUnauthorized, "unauthenticated"},
+	// A setup saved or renamed to a name the viewer already uses.
+	"conflict": {http.StatusConflict, "conflict"},
+	// An Idempotency-Key used before with a different body.
+	"idempotency_conflict": {http.StatusConflict, "idempotency_conflict"},
+	// The module lacks a layouts permission the firm hasn't approved.
+	"scope_denied": {http.StatusForbidden, "scope_denied"},
 }
 
 // failLayout answers a refused layout call in the module's error shape, with the core's
@@ -195,9 +201,17 @@ func (s *Server) layoutReady(h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// idemHeader is the header that makes a repeated write return the first answer.
+const idemHeader = "Idempotency-Key"
+
 // coreAnswer keeps the body of the core's last answer, so the endpoint can send it on
 // as the core wrote it (a write with layouts:write alone answers {"acknowledged": true}).
-type coreAnswer struct{ body []byte }
+// key is the caller's Idempotency-Key, passed on to the core so a retried write is
+// replayed there and not made twice.
+type coreAnswer struct {
+	body []byte
+	key  string
+}
 
 func (a *coreAnswer) client(base *http.Client) *http.Client {
 	c := http.Client{}
@@ -209,6 +223,10 @@ func (a *coreAnswer) client(base *http.Client) *http.Client {
 		next = http.DefaultTransport
 	}
 	c.Transport = roundTrip(func(req *http.Request) (*http.Response, error) {
+		if a.key != "" && req.Method != http.MethodGet {
+			req = req.Clone(req.Context())
+			req.Header.Set(idemHeader, a.key)
+		}
 		res, err := next.RoundTrip(req)
 		if err != nil {
 			return nil, err

@@ -30,15 +30,22 @@ type apiCore struct {
 	moduleTok, viewTok string
 	method, path, body string
 	ctxSent, authSent  string
-	status             int
-	answer             string
-	calls              int
+	idemSent           string
+	// verifyStatus, when set, is what the context-token check answers.
+	verifyStatus int
+	status       int
+	answer       string
+	calls        int
 }
 
 func (c *apiCore) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if r.URL.Path == "/api/v1/modules/"+ID+"/context-tokens/verify" {
+		if c.verifyStatus != 0 {
+			http.Error(w, "synthetic", c.verifyStatus)
+			return
+		}
 		if r.Header.Get(contextHeader) != c.viewTok {
 			http.Error(w, "no", http.StatusUnauthorized)
 			return
@@ -49,7 +56,7 @@ func (c *apiCore) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	raw, _ := io.ReadAll(r.Body)
 	c.calls++
 	c.method, c.path, c.body = r.Method, r.URL.Path, string(raw)
-	c.ctxSent, c.authSent = r.Header.Get(contextHeader), r.Header.Get("Authorization")
+	c.ctxSent, c.authSent, c.idemSent = r.Header.Get(contextHeader), r.Header.Get("Authorization"), r.Header.Get(idemHeader)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(c.status)
 	_, _ = io.WriteString(w, c.answer)
@@ -149,6 +156,9 @@ func TestLayoutEndpointsMapRefusals(t *testing.T) {
 		{http.StatusNotFound, "not_found", http.StatusNotFound, "not_found"},
 		{http.StatusConflict, "layout_limit", http.StatusConflict, "layout_limit"},
 		{http.StatusUnauthorized, "unauthenticated", http.StatusUnauthorized, "unauthenticated"},
+		{http.StatusConflict, "conflict", http.StatusConflict, "conflict"},
+		{http.StatusConflict, "idempotency_conflict", http.StatusConflict, "idempotency_conflict"},
+		{http.StatusForbidden, "scope_denied", http.StatusForbidden, "scope_denied"},
 	} {
 		c.status = tc.coreStatus
 		c.answer = `{"code":"` + tc.code + `","message":"Synthetic refusal."}`

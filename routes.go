@@ -25,7 +25,9 @@ type route struct {
 	Optional bool
 	// Status is the answer on success.
 	Status int
-	Page   bool
+	// Idempotent marks a write that passes the caller's Idempotency-Key to the core.
+	Idempotent bool
+	Page       bool
 	// FormFor marks a POST the page forms use in place of a method a form can't send.
 	// It names the listed route ("DELETE /api/...") that runs the same handler, so the
 	// document lists that one and not this.
@@ -80,6 +82,7 @@ func (s *Server) routes() []route {
 	// Screen layouts (layoutapi.go): the same viewer check, after the module knows it
 	// can reach the core.
 	for _, rt := range s.layoutRoutes() {
+		rt.Idempotent = rt.Method != http.MethodGet
 		rt.handler = s.layoutReady(s.guard(rt.h))
 		rs = append(rs, rt)
 	}
@@ -141,12 +144,21 @@ func (s *Server) openapi(w http.ResponseWriter, r *http.Request) {
 			},
 			"x-roles": expenseRoles,
 		}
+		if rt.Idempotent {
+			params = append(params, map[string]any{"name": idemHeader, "in": "header", "required": false,
+				"description": "Optional: send the same key again to repeat a write without making it twice",
+				"schema":      map[string]any{"type": "string", "maxLength": idemKeyChars}})
+		}
 		if params != nil {
 			op["parameters"] = params
 		}
 		if rt.Body != nil {
-			op["requestBody"] = map[string]any{"required": !rt.Optional, "content": map[string]any{"application/json": map[string]any{
-				"schema": map[string]any{"type": "object", "properties": rt.Body, "required": rt.Required}}}}
+			schema := map[string]any{"type": "object", "properties": rt.Body}
+			// JSON Schema wants required left out, never null, when no field is required.
+			if len(rt.Required) > zero {
+				schema["required"] = rt.Required
+			}
+			op["requestBody"] = map[string]any{"required": !rt.Optional, "content": map[string]any{"application/json": map[string]any{"schema": schema}}}
 		}
 		paths[rt.Path][strings.ToLower(rt.Method)] = op
 	}
@@ -158,7 +170,7 @@ func (s *Server) openapi(w http.ResponseWriter, r *http.Request) {
 		"components": map[string]any{
 			"securitySchemes": map[string]any{"context": map[string]string{"type": "apiKey", "in": "header", "name": contextHeader}},
 			"responses": map[string]any{"Error": map[string]any{
-				"description": "Refused. code is unauthenticated (401), forbidden (403, a layout change Togavsu allows only for admins), not_found (404, also for a role that can't add expenses), validation_failed (422), conflict (409), layout_limit (409, the viewer has saved the most setups allowed for that screen), or core_unavailable (502). A refusal from the core passes on its own code.",
+				"description": "Refused. code is unauthenticated (401), forbidden (403, a layout change Togavsu allows only for admins), not_found (404, also for a role that can't add expenses), validation_failed (422), conflict (409, also a setup name already in use), layout_limit (409, the viewer has saved the most setups allowed for that screen), idempotency_conflict (409, an Idempotency-Key sent again with a different body), scope_denied (403, a layouts permission the firm hasn't approved), or core_unavailable (502, also when Togavsu can't be reached to check the context token). A refusal from the core passes on its own code.",
 				"content":     map[string]any{"application/json": map[string]any{"schema": map[string]string{"$ref": "#/components/schemas/Error"}}},
 			}},
 			"schemas": map[string]any{"Error": map[string]any{"type": "object", "required": []string{"code", "message"},

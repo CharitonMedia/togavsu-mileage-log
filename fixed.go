@@ -33,4 +33,8 @@ var (
 	textMax = five * ten * ten
 	// tripRows is how many trips the page shows, newest first.
 	tripRows = two * ten * ten
+	// nanosPerSecond: a second is a thousand million nanoseconds, a time.Duration's unit.
+	nanosPerSecond = mills * mills * mills
+	// idemKeyChars is the longest Idempotency-Key the core takes.
+	idemKeyChars = two * ten * ten
 )

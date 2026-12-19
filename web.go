@@ -81,7 +81,17 @@ func (s *Server) viewer(r *http.Request) (viewer, error) {
 		UserID string   `json:"viewer_user_id"`
 		Roles  []string `json:"roles"`
 	}
-	if err := s.call(r.Context(), http.MethodPost, "/api/v1/modules/"+ID+"/context-tokens/verify", tok, "", nil, &out); err != nil || out.UserID == "" {
+	if err := s.call(r.Context(), http.MethodPost, "/api/v1/modules/"+ID+"/context-tokens/verify", tok, "", nil, &out); err != nil {
+		// Only the core's refusal of the token is a missing viewer. A core that can't be
+		// reached, or fails with a 5xx, is an outage: the module's "can't reach Togavsu"
+		// answer, so an agent retries instead of asking for a new token.
+		var ce *coreError
+		if errors.As(err, &ce) && ce.Status >= http.StatusBadRequest && ce.Status < http.StatusInternalServerError {
+			return viewer{}, errNoViewer
+		}
+		return viewer{}, err
+	}
+	if out.UserID == "" {
 		return viewer{}, errNoViewer
 	}
 	return viewer{UserID: out.UserID, Roles: out.Roles, Token: tok}, nil
@@ -266,7 +276,7 @@ var pages = template.Must(template.New("pages").Funcs(template.FuncMap{
 // screen draws a page whose panels the viewer arranges: layoutPage is its layout_pages
 // id, and each panel's body is the template <name>-<panel id>, given data.
 func (s *Server) screen(w http.ResponseWriter, r *http.Request, name, layoutPage string, base *Base, data any) {
-	sc, err := drawScreen(s.layout(r, layoutPage), name, data)
+	sc, err := drawScreen(s.layout(r, layoutPage, base.Context), name, base, data)
 	if err != nil {
 		s.c.Log.Printf("mileage-log: page %s: %v", name, err)
 		http.Error(w, "the page could not be drawn", http.StatusInternalServerError)
@@ -318,7 +328,13 @@ type Base struct {
 	Note    string
 	// Screen is the page's panels in the viewer's order (layouts.go).
 	Screen *drawnScreen
+	// shown is which panels the viewer's layout shows, set before the panels are drawn.
+	shown map[string]bool
 }
+
+// Shows reports whether the viewer's layout of this screen shows panel, so one panel
+// can repeat what a hidden one would have said.
+func (b Base) Shows(panel string) bool { return b.shown[panel] }
 
 func (s *Server) base(r *http.Request, v viewer, title string) Base {
 	return Base{Title: title, Context: v.Token, CSRF: r.Header.Get(modulekit.FrameSessionCSRFHeader), Note: notes[r.URL.Query().Get("note")]}
