@@ -1,22 +1,24 @@
 # Togavsu Mileage Log
 
-Staff log the trips they drive for a matter: the date, the matter, where they started, where they went, the miles, and why. Each trip can then become an expense on that matter at the firm's own mileage rate. The page shows the amount before anything is saved.
+Staff log the trips they drive for a matter: the date, the matter, where they started, where they went, the miles, and why. Each trip can then become an expense on that matter at the firm's mileage rate. The page shows the amount before anything is saved.
 
 The module makes no internet connections. It has no outside account and no AI.
 
 ## Installing the module
 
-An admin installs **Mileage Log** from **Administrative > Modules and marketplace**. A firm without marketplace access downloads `mileage-log.signed.json` from this repository's release page and uploads it under **Install from a file**. All three permissions are required:
+An admin installs **Mileage Log** from **Administrative > Modules and marketplace**. A firm without marketplace access downloads `mileage-log.signed.json` from this repository's release page and uploads it under **Install from a file**. All five permissions are required:
 
 | Permission | Why |
 | --- | --- |
 | `matters:read` | List the matters you can see so you can pick one for a trip |
 | `settings:read` | List the firm's expense types so you can pick one for a mileage expense |
-| `expenses:write` | Save a trip as an expense on its matter, as you, through the core's own expense rules |
+| `expenses:write` | Save a trip as an expense on its matter, as you, through the core's expense rules |
+| `layouts:read` | Show each person's arrangement of the Mileage Log screens |
+| `layouts:write` | Save each person's changes to how the Mileage Log screens are arranged |
 
 ## Set the firm's rate
 
-The module has no rate of its own. Until an admin sets one, the page says "No mileage rate is set," and nobody can make a mileage expense. Trips can still be logged.
+The module has no built-in rate. Until an admin sets one, the page says "No mileage rate is set," and nobody can make a mileage expense. Trips can still be logged.
 
 The module's card has two settings:
 
@@ -53,8 +55,18 @@ Every action is also a JSON endpoint under `/m/mileage-log/api/`, described at `
 | `deleteTrip` | `DELETE /api/trips/{id}` | Delete a trip that is not yet an expense |
 | `quoteTripExpense` | `GET /api/trips/{id}/quote` | Show what the expense would be; nothing is saved |
 | `saveTripExpense` | `POST /api/trips/{id}/expense` | Save the trip as an expense on its matter |
+| `getScreenLayout` | `GET /api/layouts/{page}` | How you have arranged a screen (`trips` or `expense`), with your saved setups |
+| `changeScreenPanel` | `POST /api/layouts/{page}/panels/{panel}/{op}` | Move, hide, or show one panel (`op` is hide, show, up, down, side, or main) |
+| `saveScreenSetup` | `POST /api/layouts/{page}/setups` | Save the current arrangement as a named setup |
+| `openScreenSetup` | `POST /api/layouts/{page}/setups/{setup_id}/apply` | Open a saved setup |
+| `defaultScreenSetup` | `POST /api/layouts/{page}/setups/{setup_id}/default` | Make a saved setup your default |
+| `renameScreenSetup` | `POST /api/layouts/{page}/setups/{setup_id}/rename` | Rename a saved setup |
+| `overwriteScreenSetup` | `POST /api/layouts/{page}/setups/{setup_id}/overwrite` | Replace a saved setup with the current arrangement |
+| `deleteScreenSetup` | `DELETE /api/layouts/{page}/setups/{setup_id}` | Delete a saved setup |
+| `resetScreenLayout` | `POST /api/layouts/{page}/reset` | Put a screen back to a saved setup or the standard layout |
+| `setScreenRoleLayout` | `POST /api/layouts/{page}/role-layout` | Save the current arrangement as a role's starting layout (admins only) |
 
-Togavsu turns each operation into a tool a firm's agents can call. Send the context token in the `X-Togavsu-Context-Token` header.
+Togavsu turns each operation into a tool a firm's agents can call. Send the context token in the `X-Togavsu-Context-Token` header. A layout write takes an optional `Idempotency-Key` header, so a retry isn't made twice.
 
 ## Building and testing
 

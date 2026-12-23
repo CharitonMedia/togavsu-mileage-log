@@ -73,8 +73,9 @@ func TestOpenAPIListsEveryEndpoint(t *testing.T) {
 			t.Errorf("%s has no id parameter", key)
 		}
 	}
-	if len(ops) != 5 {
-		t.Errorf("openapi.json lists %d operations, want 5: %v", len(ops), seen)
+	// Five trip operations and ten screen layout operations.
+	if len(ops) != 15 {
+		t.Errorf("openapi.json lists %d operations, want 15: %v", len(ops), seen)
 	}
 }
 
@@ -106,6 +107,10 @@ func TestOpenAPIEndpointsRefuse(t *testing.T) {
 	trip := "/api/trips/0190e0a0-0000-7000-8000-000000000001"
 	for _, tc := range []struct{ method, path string }{
 		{"GET", "/api/trips"}, {"POST", "/api/trips"}, {"DELETE", trip}, {"GET", trip + "/quote"}, {"POST", trip + "/expense"},
+		{"GET", "/api/layouts/trips"}, {"POST", "/api/layouts/trips/panels/rate/hide"}, {"POST", "/api/layouts/trips/setups"},
+		{"POST", "/api/layouts/trips/setups/x/apply"}, {"POST", "/api/layouts/trips/setups/x/default"}, {"POST", "/api/layouts/trips/setups/x/rename"},
+		{"POST", "/api/layouts/trips/setups/x/overwrite"}, {"DELETE", "/api/layouts/trips/setups/x"}, {"POST", "/api/layouts/trips/reset"},
+		{"POST", "/api/layouts/trips/role-layout"},
 	} {
 		for token, want := range map[string]int{"": http.StatusUnauthorized, "forged": http.StatusUnauthorized,
 			"client-token": http.StatusNotFound, "accountant-token": http.StatusNotFound} {

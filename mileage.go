@@ -83,6 +83,7 @@ func (s *Server) Handler() http.Handler {
 	for _, rt := range s.routes() {
 		m.HandleFunc(rt.Method+" "+rt.Path, rt.handler)
 	}
+	m.HandleFunc("POST /layout/{action}", s.layoutForms())
 	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ok") })
 	m.HandleFunc("GET /static/{name}", s.static)
 	return m
