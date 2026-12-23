@@ -119,7 +119,7 @@ type coreExpense struct {
 	ExpenseTypeID string `json:"expense_type_id"`
 }
 
-// expenses lists matter's expenses as the attorney, who is inside every test wall.
+// expenses lists matter's expenses as the attorney.
 func (k *kit) expenses(matter string) []coreExpense {
 	k.t.Helper()
 	r := k.Attorney.Must(http.StatusOK, "GET", "/api/v1/expenses?matter_id="+matter, nil)
@@ -251,10 +251,9 @@ func TestFormPosts(t *testing.T) {
 	}
 }
 
-// Roles and walls come from the core: an accountant or a client gets no page and logs no
-// trip; staff outside a matter's wall can't log a trip on it; nobody sees or changes
-// another person's trip.
-func TestRolesAndWalls(t *testing.T) {
+// Roles come from the core: an accountant or a client gets no page and logs no trip;
+// staff log trips on any matter; nobody sees or changes another person's trip.
+func TestRolesAndPeople(t *testing.T) {
 	k := installed(t)
 	k.setRate("0.7")
 	for _, who := range []string{coretest.Accountant, coretest.ClientRole} {
@@ -278,22 +277,21 @@ func TestRolesAndWalls(t *testing.T) {
 		t.Fatalf("%d trips after refused roles", n)
 	}
 
-	// The wall: staff can't pick the walled matter; the attorney inside it can, and saves.
-	r := k.do(coretest.Staff, "POST", "/api/trips", map[string]any{"date": "2026-12-01", "matter_id": k.Walled,
-		"from": "A", "to": "B", "miles": "1", "purpose": "C"})
-	if r.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("staff logged a trip on a walled matter: %d %s", r.Code, r.Body)
+	// Every matter: staff are offered the second matter and save a trip on it. The
+	// attorney's trip there stays the attorney's.
+	second, _ := k.Matter("Fictional second matter", "", nil)
+	if !strings.Contains(k.want(k.Tab(coretest.Staff, mileagelog.ID, "trips", ""), http.StatusOK).Body, second) {
+		t.Fatal("the second matter is not offered to staff")
 	}
-	if strings.Contains(k.want(k.Tab(coretest.Staff, mileagelog.ID, "trips", ""), http.StatusOK).Body, k.Walled) {
-		t.Fatal("the walled matter is offered to staff outside the wall")
-	}
-	trip := k.logTrip(coretest.Attorney, k.Walled, "2")
+	staffTrip := k.logTrip(coretest.Staff, second, "3")
+	k.want(k.do(coretest.Staff, "POST", "/api/trips/"+staffTrip+"/expense", map[string]any{"expense_type_id": k.expenseType}), http.StatusCreated)
+	trip := k.logTrip(coretest.Attorney, second, "2")
 	k.want(k.do(coretest.Staff, "GET", "/api/trips/"+trip+"/quote", nil), http.StatusNotFound)
 	k.want(k.do(coretest.Staff, "POST", "/api/trips/"+trip+"/expense", map[string]any{"expense_type_id": k.expenseType}), http.StatusNotFound)
 	k.want(k.do(coretest.Staff, "DELETE", "/api/trips/"+trip, nil), http.StatusNotFound)
 	k.want(k.do(coretest.Attorney, "POST", "/api/trips/"+trip+"/expense", map[string]any{"expense_type_id": k.expenseType}), http.StatusCreated)
-	if n := len(k.expenses(k.Walled)); n != 1 {
-		t.Fatalf("%d expenses on the walled matter", n)
+	if n := len(k.expenses(second)); n != 2 {
+		t.Fatalf("%d expenses on the second matter", n)
 	}
 
 	// Bad input names the field and saves nothing.

@@ -3,7 +3,7 @@
 // mileage rate.
 //
 // The module runs in its own container. It reaches core records only through the core
-// API with its scoped token and the viewer's context token, so roles, matter walls and
+// API with its scoped token and the viewer's context token, so roles and
 // the firm's expense rules (markup included) come from the core. Expenses are made only
 // through the core's createExpense; the module keeps its trips in its own schema
 // (mod_mileage_log) through its own database login. It makes no internet calls and uses

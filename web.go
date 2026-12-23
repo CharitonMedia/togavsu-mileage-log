@@ -41,7 +41,7 @@ func (v viewer) has(roles ...string) bool {
 // expenseRoles are the roles the core's createExpense serves (its x-togavsu-access roles
 // in api/openapi/v1/openapi.json: admin, attorney and staff; accountant read-only; client
 // denied). Logging a trip is the first step of making an expense, so the module serves
-// the same roles. The core still checks the role, the matter wall and the expense rules
+// the same roles. The core still checks the role and the expense rules
 // on every save; this gate only keeps the page from offering what the core would refuse.
 var expenseRoles = []string{"admin", "attorney", "staff"}
 

@@ -245,7 +245,7 @@ type expense struct {
 }
 
 // createExpense saves one expense through the core's createExpense, as the viewer. The
-// core checks the viewer's role, the matter wall and the expense type.
+// core checks the viewer's role and the expense type.
 func (s *Server) createExpense(ctx context.Context, tok, key string, w expenseWrite) (expense, error) {
 	var e expense
 	err := s.call(ctx, http.MethodPost, "/api/v1/expenses", tok, key, w, &e)
