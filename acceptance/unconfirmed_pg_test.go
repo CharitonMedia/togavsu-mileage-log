@@ -329,14 +329,15 @@ func TestTwoIdenticalTripsEachKeepTheirOwnExpense(t *testing.T) {
 	}
 }
 
-// The core refuses the expense with 422: nothing is stored, the person sees the core's
-// message, and a corrected save works.
+// The core refuses the expense: nothing is stored, the person sees the core's message,
+// and a corrected save works. The pinned core answers an expense type the firm doesn't
+// have with 400 and code "validation".
 func TestCoreRefusalClearsTheRequest(t *testing.T) {
 	k := installed(t)
 	k.setRate("0.7")
 	trip := k.logTrip(coretest.Staff, k.Open, "12.5")
 	r := k.save(coretest.Staff, trip, map[string]any{"expense_type_id": "018f0000-0000-7000-8000-000000000001"})
-	if r.Code != http.StatusUnprocessableEntity || r.JSON["code"] == "expense_unconfirmed" {
+	if r.Code != http.StatusBadRequest || r.JSON["code"] != "validation" || r.JSON["message"] != "That type doesn't exist." {
 		t.Fatalf("an expense type the firm doesn't have: %d %s", r.Code, r.Body)
 	}
 	if n := k.pending(); n != 0 {
