@@ -244,6 +244,22 @@ type expense struct {
 	Description   string `json:"description"`
 }
 
+// listedExpense is an expense as the core's listExpense returns it, with the fields the
+// module matches an earlier request against.
+type listedExpense struct {
+	expense
+	CreatedAt     string `json:"created_at"`
+	CreatedBy     string `json:"created_by"`
+	IncurredOn    string `json:"incurred_on"`
+	ExpenseTypeID string `json:"expense_type_id"`
+}
+
+// expensesOn lists a matter's expenses incurred on one day through the core's
+// listExpense, as the viewer, every page.
+func (s *Server) expensesOn(ctx context.Context, tok, matterID, date string) ([]listedExpense, error) {
+	return listAll[listedExpense](ctx, s, "/api/v1/expenses", url.Values{"matter_id": {matterID}, "from_date": {date}, "to_date": {date}}, tok)
+}
+
 // createExpense saves one expense through the core's createExpense, as the viewer. The
 // core checks the viewer's role and the expense type.
 func (s *Server) createExpense(ctx context.Context, tok, key string, w expenseWrite) (expense, error) {

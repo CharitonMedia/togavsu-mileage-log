@@ -20,6 +20,8 @@ permissions:
     reason: List the firm's expense types so you can pick one for a mileage expense.
   - scope: expenses:write
     reason: Save a trip as an expense on its matter, as you, through the core's expense rules.
+  - scope: expenses:read
+    reason: Check whether a trip's expense was already saved, so it isn't added twice.
   - scope: layouts:read
     reason: Show each person's arrangement of the Mileage Log screens.
   - scope: layouts:write
@@ -82,6 +84,8 @@ help:
         - The firm sets the mileage rate. An admin types it under Administrative, Modules and marketplace, **Mileage Log** settings. Until a rate is set, the page says so and won't make expenses. Trips can still be logged.
         - The amount is the miles times the rate, rounded to the cent. If the firm has expense markup turned on, Togavsu adds it when the expense is saved, the same as any other expense.
         - A trip that is already an expense can't be changed or deleted here. Change the expense on the matter instead.
+        - If Togavsu doesn't confirm a save, the trip shows **Not confirmed**. Press **Finish saving the expense**, then **Save expense** again. Mileage Log first checks whether Togavsu already has the expense, so it isn't added twice. The amount, description, expense type, and Billable stay as first sent, even if the firm's rate changed. A trip that isn't confirmed can't be deleted.
+        - The check uses the module's permission to read expenses (`expenses:read`). An admin approves it when the module updates.
         - Only people who can add expenses to a matter can log trips. Accountant and client sign-ins can't use it.
         - Each person can arrange these screens. Click **Customize** to move or hide panels, and **Save as** to keep a setup.
 
@@ -107,9 +111,11 @@ help:
         - The `matter_id` must name a matter the user can see.
         - `from`, `to`, and `purpose` must each be one line of at most 500 characters.
         - `miles` must be more than zero, with at most six digits before the decimal point and two after it.
-        - A trip can be deleted only if it is not already an expense.
+        - A trip can be deleted only if it is not already an expense and its expense isn't waiting to be confirmed.
         - The quote endpoint returns `amount_cents` (integer cents), `amount` (the same amount as dollars, for display), the description and the expense types, without saving anything.
         - Saving an expense requires `expense_type_id` from the quote; `billable` defaults to true.
+        - Not confirmed: if Togavsu's answer to a save is lost, the save returns `expense_unconfirmed` (502) and the trip is listed with `expense_unconfirmed: true`. Call the save again. It looks for the expense in Togavsu first and sends it only if it isn't there, so the trip never becomes two expenses. Until then the quote returns `unconfirmed: true` with the `amount_cents`, `description`, `expense_type_id`, and `billable` first sent. The save uses those and ignores a different `expense_type_id` or `billable`; a different `amount_cents` is a `conflict`. Deleting the trip is a `conflict`.
+        - If Togavsu refuses the expense (a 4xx answer other than 408 or 429), nothing was saved and the trip goes back to not being an expense. Fix what the message names and save again.
         - `amount_cents` is optional when saving the expense. Send the value from the quote: if it no longer matches the amount at the current rate, the save returns `conflict` and saves nothing. Left out, the save uses the current amount.
         - Fields ending in `_cents` are integer cents; `amount` is for display.
         - Screen layouts: `{page}` is `trips` (Mileage Log) or `expense` (Make expense). Each call arranges the screen for the signed-in user only, the same as the Customize buttons. `GET layouts/{page}` lists the panels in order, hidden ones included, and the user's saved setups.
@@ -117,4 +123,4 @@ help:
         - Saving a setup requires `name`; `default` makes it the user's default. Rename requires `name`. Reset takes an optional `setup_id`; left out (or null), it opens the user's default setup, else the standard layout. `reset_options` from `GET layouts/{page}` lists every setup id, the standard layout (the screen as it ships) last.
         - Setting a role's starting layout requires `role`. Togavsu allows it for admins only and answers `forbidden` (403) to anyone else.
         - A layout call answers what Togavsu answers: the screen's arrangement after the change. A screen name the module doesn't have gives 404, and a full list of saved setups gives `layout_limit` (409). Saving or renaming a setup to a name the user already has gives `conflict` (409). A layout write takes an optional `Idempotency-Key` header: send the same key again to retry it without making it twice.
-        - Errors can be `unauthenticated` (401), `forbidden` (403), `not_found` (404), `validation_failed` (422), `conflict` (409), `layout_limit` (409), `idempotency_conflict` (409, a key sent again with a different body), `scope_denied` (403, a permission the firm hasn't approved), `rate_limited` (429, Togavsu is busy: wait the `Retry-After` seconds and try again), or `core_unavailable` (502). A layout field of the wrong type (such as an object for `setup_id`), or a field the call doesn't take, gives `validation_failed` (422) and changes nothing. A context token the core won't accept gives 401; when Togavsu can't be reached to check it, the answer is 502, so try again. A matter the user can't see gives 422 when logging a trip and 404 elsewhere. Other core refusals with 400, 409 or 422 come back with the core's status and code.
+        - Errors can be `unauthenticated` (401), `forbidden` (403), `not_found` (404), `validation_failed` (422), `conflict` (409), `layout_limit` (409), `idempotency_conflict` (409, a key sent again with a different body), `scope_denied` (403, a permission the firm hasn't approved), `rate_limited` (429, Togavsu is busy: wait the `Retry-After` seconds and try again), `core_unavailable` (502), or `expense_unconfirmed` (502, save the expense again). A layout field of the wrong type (such as an object for `setup_id`), or a field the call doesn't take, gives `validation_failed` (422) and changes nothing. A context token the core won't accept gives 401; when Togavsu can't be reached to check it, the answer is 502, so try again. A matter the user can't see gives 422 when logging a trip and 404 elsewhere. Other core refusals with 400, 409 or 422 come back with the core's status and code.

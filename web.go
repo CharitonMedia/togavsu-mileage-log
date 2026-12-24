@@ -124,6 +124,10 @@ func conflict(msg string) error {
 // 403 is the module's 404: the viewer can't see or change that record. A core
 // validation or conflict passes through with the core's own words.
 func statusOf(err error) (int, map[string]any) {
+	var ue *unconfirmedError
+	if errors.As(err, &ue) {
+		return http.StatusBadGateway, map[string]any{"code": "expense_unconfirmed", "message": unconfirmedMessage}
+	}
 	var ie *inputError
 	if errors.As(err, &ie) {
 		return ie.Status, map[string]any{"code": ie.Code, "message": ie.Msg}
