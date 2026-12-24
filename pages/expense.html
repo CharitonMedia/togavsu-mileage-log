@@ -3,7 +3,7 @@
 <p><a href="{{link .Context "/trips"}}">Back to Mileage Log</a></p>
 {{template "foot" .}}{{end}}
 
-{{define "expense-review"}}<p>Nothing is saved until you press <strong>Save expense</strong>.</p>
+{{define "expense-review"}}{{if .Q.Unconfirmed}}<p class="problem" id="unconfirmed">Togavsu didn't confirm this expense the first time. Press <strong>Save expense</strong> again; it won't be added twice. The amount, description, expense type, and Billable below are the ones first sent, and they can't be changed here.</p>{{else}}<p>Nothing is saved until you press <strong>Save expense</strong>.</p>{{end}}
 <table class="review">
 <tr><th>Matter</th><td>{{.Q.Trip.Matter}}</td></tr>
 <tr><th>Date</th><td>{{.Q.Trip.Date}}</td></tr>
@@ -12,8 +12,12 @@
 <tr><th>Rate</th><td>${{.Q.RatePerMile}} per mile</td></tr>
 <tr><th>Amount</th><td><strong id="amount">{{.Q.Amount}}</strong></td></tr>
 <tr><th>Description</th><td>{{.Q.Description}}</td></tr>
-</table>
+{{if .Q.Unconfirmed}}{{template "expense-fixed" .}}{{end}}</table>
 <p class="note">{{.Q.MarkupNote}}</p>{{end}}
+
+{{define "expense-fixed"}}<tr><th>Expense type</th><td>{{if .Q.ExpenseTypeName}}{{.Q.ExpenseTypeName}}{{else}}The expense type picked the first time{{end}}</td></tr>
+<tr><th>Billable</th><td>{{.Q.BillableText}}</td></tr>
+{{end}}
 
 {{define "expense-save"}}<form method="post" action="{{prefix}}/api/trips/{{.Q.Trip.ID}}/expense">
 {{template "hidden" .Base}}
@@ -23,8 +27,10 @@
 <tr><th>Matter</th><td>{{.Q.Trip.Matter}}</td></tr>
 <tr><th>Amount</th><td><strong>{{.Q.Amount}}</strong></td></tr>
 <tr><th>Description</th><td>{{.Q.Description}}</td></tr>
-</table>{{end}}
-{{if .Q.ExpenseTypes}}<label>Expense type <select name="expense_type_id" required>
+{{if .Q.Unconfirmed}}{{template "expense-fixed" .}}{{end}}</table>{{end}}
+{{if .Q.Unconfirmed}}{{if not (.Shows "review")}}<p class="problem">Togavsu didn't confirm this expense the first time. Press <strong>Save expense</strong> again; it won't be added twice.</p>{{end}}
+<button type="submit">Save expense</button>
+{{else if .Q.ExpenseTypes}}<label>Expense type <select name="expense_type_id" required>
 <option value="">Pick an expense type</option>
 {{range .Q.ExpenseTypes}}<option value="{{.ID}}"{{if eq .ID $.Q.ExpenseTypeID}} selected{{end}}>{{.Name}}</option>
 {{end}}</select></label>

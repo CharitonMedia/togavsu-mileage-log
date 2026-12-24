@@ -29,8 +29,8 @@
 <td>{{if .MatterOK}}{{.Matter}}{{else}}<span class="note">Matter not available to you</span>{{end}}</td>
 <td>{{.From}} to {{.To}}<br><span class="note">{{.Purpose}}</span></td>
 <td>{{.Miles}}</td>
-<td>{{if .Expensed}}{{with .ExpenseCost}}{{dollars .}}{{end}} <span class="tag">Expense saved</span>{{else if .AmountCents}}{{dollars (deref .AmountCents)}}{{else}}<span class="note">No rate set</span>{{end}}</td>
-<td class="actions">{{if not .Expensed}}{{if and $.Rate.Set .MatterOK}}<a href="{{link $.Context (printf "/trips/%s/expense" .ID)}}">Make expense</a>{{end}}
+<td>{{if .Expensed}}{{with .ExpenseCost}}{{dollars .}}{{end}} <span class="tag">Expense saved</span>{{else if .Unconfirmed}}{{dollars (deref .AmountCents)}} <span class="tag">Not confirmed</span>{{else if .AmountCents}}{{dollars (deref .AmountCents)}}{{else}}<span class="note">No rate set</span>{{end}}</td>
+<td class="actions">{{if .Expensed}}{{else if .Unconfirmed}}{{if .MatterOK}}<a href="{{link $.Context (printf "/trips/%s/expense" .ID)}}">Finish saving the expense</a>{{end}}{{else}}{{if and $.Rate.Set .MatterOK}}<a href="{{link $.Context (printf "/trips/%s/expense" .ID)}}">Make expense</a>{{end}}
 <form method="post" action="{{prefix}}/api/trips/{{.ID}}/delete" class="inline">{{template "hidden" $.Base}}<input type="hidden" name="_return" value="/trips"><button type="submit">Delete</button></form>{{end}}</td>
 </tr>
 {{end}}</tbody>

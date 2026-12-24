@@ -24,12 +24,14 @@ type kit struct {
 	*coretest.Core
 	t           *testing.T
 	expenseType string
+	// proxy sits between the module and the core (unconfirmed_pg_test.go).
+	proxy *coreProxy
 }
 
 func installed(t *testing.T) *kit {
 	t.Helper()
 	c := coretest.New(t)
-	k := &kit{Core: c, t: t}
+	k := &kit{Core: c, t: t, proxy: &coreProxy{}}
 	var logs strings.Builder
 	t.Cleanup(func() {
 		if t.Failed() {
@@ -37,7 +39,8 @@ func installed(t *testing.T) *kit {
 		}
 	})
 	c.Serve(mileagelog.ID, func(m coretest.Module) http.Handler {
-		return mileagelog.New(mileagelog.Config{Core: m.CoreURL, Token: m.Token, DB: m.DB, Log: log.New(&logs, "", 0)}).Handler()
+		return mileagelog.New(mileagelog.Config{Core: m.CoreURL, Token: m.Token, DB: m.DB, Log: log.New(&logs, "", 0),
+			HTTP: &http.Client{Transport: k.proxy}}).Handler()
 	})
 	pub, priv, err := ed25519.GenerateKey(nil)
 	if err != nil {

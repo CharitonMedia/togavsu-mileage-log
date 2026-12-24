@@ -6,13 +6,14 @@ The module makes no internet connections. It has no outside account and no AI.
 
 ## Installing the module
 
-An admin installs **Mileage Log** from **Administrative > Modules and marketplace**. A firm without marketplace access downloads `mileage-log.signed.json` from this repository's release page and uploads it under **Install from a file**. All five permissions are required:
+An admin installs **Mileage Log** from **Administrative > Modules and marketplace**. A firm without marketplace access downloads `mileage-log.signed.json` from this repository's release page and uploads it under **Install from a file**. All six permissions are required:
 
 | Permission | Why |
 | --- | --- |
 | `matters:read` | List the matters you can see so you can pick one for a trip |
 | `settings:read` | List the firm's expense types so you can pick one for a mileage expense |
 | `expenses:write` | Save a trip as an expense on its matter, as you, through the core's expense rules |
+| `expenses:read` | Check whether a trip's expense was already saved, so it isn't added twice |
 | `layouts:read` | Show each person's arrangement of the Mileage Log screens |
 | `layouts:write` | Save each person's changes to how the Mileage Log screens are arranged |
 
@@ -29,7 +30,7 @@ A change to the rate counts for trips that aren't expenses yet. A trip that is a
 
 ## Log a trip
 
-Open **Mileage Log** in the sidebar under Money. Fill in the form and press **Log trip**. The form shows what the trip comes to at the firm's rate while you type. Your trips show below the form, newest first. A trip that isn't an expense yet can be deleted.
+Open **Mileage Log** in the sidebar under Money. Fill in the form and press **Log trip**. The form shows what the trip comes to at the firm's rate while you type. Your trips show below the form, newest first. A trip that isn't an expense yet can be deleted, unless its expense is waiting to be confirmed.
 
 ## Make it an expense
 
@@ -39,6 +40,8 @@ Press **Make expense** on a trip. The next page shows the matter, the date, the 
 - If the firm has expense markup turned on, Togavsu adds it when the expense is saved, the same as any other expense. The module doesn't set a markup of its own.
 - If the rate changed after you opened the page, nothing is saved, and the page asks you to look at the amount again.
 - A trip becomes one expense, once. To change the expense, change it on the matter.
+- If Togavsu doesn't confirm the save, the page says so and the trip shows **Not confirmed**. Press **Save expense** again. Mileage Log first checks whether Togavsu already has the expense, so it isn't added twice. It uses the amount, description, expense type, and Billable it sent the first time, even if the rate changed since. Until the save is confirmed, the trip can't be deleted.
+- A firm that updates from an earlier version approves one new permission, `expenses:read`, which that check uses.
 
 ## Who can use it
 
