@@ -79,6 +79,8 @@ go run github.com/CharitonMedia/togavsu/cmd/togavsu-module check -installable -s
 docker build -t togavsu-mileage-log .
 ```
 
+The image is built on Ubuntu 26.04 with Go 1.27.5 and ships as a `scratch` image: the module binary, the CA certificates, the time zone data, and an empty `/tmp`. It runs as user `65532`.
+
 The tests under `acceptance/` run the module against a real core. They need `TOGAVSU_TEST_DATABASE_URL` set to a Postgres superuser URL. Without it, they skip.
 
 Mileage Log is free for a firm's own practice. Hosting it for other firms takes a paid license; see [LICENSE](LICENSE).
