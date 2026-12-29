@@ -70,26 +70,83 @@ help:
   pages:
     - id: overview
       title: Mileage Log
-      keywords: [mileage, miles, trip, travel, drive, expense]
+      keywords: [mileage, miles, trip, travel, drive, driving, car, expense, mileage rate, reimbursement, IRS rate, courthouse trip, bill mileage, log a trip, round trip, gas, not confirmed]
       covers: [/modules/mileage-log/tabs/trips]
       body: |
-        Log the trips you drive for a matter, then turn each trip into an expense on that matter.
+        Log the trips you drive for a matter, then turn each trip into an expense on that matter. Open **Mileage Log** in the sidebar, under Money. The page shows the firm's rate, a form to log a trip, and your own trips. Nobody else's trips show here, and nobody else sees yours.
 
-        **Where it is:** sidebar, Money, **Mileage Log**.
+        Admins, attorneys, and staff can use Mileage Log, the same people who can add expenses to a matter. Accountant and client sign-ins can't: the page says it isn't available to them.
 
-        1. Fill in the date, the matter, where you started, where you went, the miles, and the reason for the trip. Press **Log trip**.
-        2. Your trips show below the form, newest first. Each one shows what it comes to at the firm's rate.
-        3. Press **Make expense** on a trip. The next page shows the amount, the description, and the expense type before anything is saved. Press **Save expense** to add it to the matter.
+        ### Log a trip you drove
 
-        - The firm sets the mileage rate. An admin types it under Administrative, Modules and marketplace, **Mileage Log** settings. Until a rate is set, the page says so and won't make expenses. Trips can still be logged.
-        - The amount is the miles times the rate, rounded to the cent. If the firm has expense markup turned on, Togavsu adds it when the expense is saved, the same as any other expense.
-        - A trip that is already an expense can't be changed or deleted here. Change the expense on the matter instead.
-        - If Togavsu doesn't confirm a save, the trip shows **Not confirmed**. Press **Finish saving the expense**, then **Save expense** again. Mileage Log first checks whether Togavsu already has the expense, so it isn't added twice. The amount, description, expense type, and Billable stay as first sent, even if the firm's rate changed. A trip that isn't confirmed can't be deleted.
-        - The check uses the module's permission to read expenses (`expenses:read`). An admin approves it when the module updates.
-        - Only people who can add expenses to a matter can log trips. Accountant and client sign-ins can't use it.
-        - Each person can arrange these screens. Click **Customize** to move or hide panels, and **Save as** to keep a setup.
+        1. Open **Mileage Log** in the sidebar, under Money.
+        2. Under **Log a trip**, check **Date**. It starts at today.
+        3. Pick the **Matter**. The list has every matter you can see that isn't archived, open ones first. A matter that isn't open shows its status beside its name.
+        4. Fill in **From**, **To**, **Miles**, and **Purpose**. Each place and the purpose is one line of up to 500 characters.
+        5. Press **Log trip**.
 
-        See **Agent endpoints** for the JSON API and how to call it.
+        **Miles** takes a number with up to two decimals, such as 12 or 12.5. For a round trip, enter the miles for the whole trip. While you type, the form shows what the miles come to at the firm's rate. The trip then shows under **Your trips**. Logging a trip doesn't add anything to the matter yet.
+
+        ### Turn a trip into an expense
+
+        1. In Mileage Log, find the trip under **Your trips** and press **Make expense**.
+        2. Check the matter, date, miles, rate, amount, and description. Nothing is saved yet.
+        3. Pick the **Expense type**. The firm can set one that is already picked.
+        4. **Billable to the client** starts ticked. Clear it if the client shouldn't be billed.
+        5. Press **Save expense**.
+
+        The expense goes on the matter with the trip's date and a description that names the miles, both places, the rate, and the purpose. The trip then shows **Expense saved** and the amount. The amount is the miles times the rate, rounded to the cent. If the firm has expense markup turned on, Togavsu adds it when the expense is saved, the same as any other expense.
+
+        ### Fix or delete a logged trip
+
+        A logged trip can't be edited. If the date, miles, or matter in Mileage Log is wrong, press **Delete** beside the trip under **Your trips**, then log it again. **Delete** works right away, with no question first and no undo.
+
+        A trip that is already an expense has no **Delete** button, because it's on the matter now. Change the expense itself in [Expenses](/billing/expenses) instead. A trip that shows **Not confirmed** can't be deleted either, until you finish saving its expense.
+
+        ### Set the firm's mileage rate
+
+        Only an admin can set the mileage rate.
+
+        1. Open [Administrative > Modules and marketplace](/admin?tab=modules).
+        2. On the Mileage Log card, under Settings, type the mileage rate in dollars per mile, with up to three decimals, such as 0.7 or 0.725.
+        3. To have an expense type already picked on each mileage expense, type its name exactly as it shows under Expense types. Leave it blank and people pick each time.
+        4. Click Save settings.
+
+        A new rate applies to every trip that isn't an expense yet, whatever the trip's date. Turn last year's trips into expenses before you change the rate. Trips already saved as expenses keep the rate they were saved at. Togavsu doesn't fill in the IRS rate for you.
+
+        ### Why there is no Make expense button
+
+        In Mileage Log, a trip has no **Make expense** link when one of these is true:
+
+        - No mileage rate is set, and the **Mileage rate** panel says so. An admin sets it on the Mileage Log card under [Administrative > Modules and marketplace](/admin?tab=modules). You can still log trips.
+        - The rate setting isn't a dollar amount. The admin fixes it in the same place.
+        - The matter shows "Matter not available to you". You no longer have access to it, so ask an admin.
+        - The trip already shows **Expense saved**.
+
+        If the review page says the firm has no active expense types, an admin adds one under [Expense types](/billing/types).
+
+        ### When a trip shows Not confirmed
+
+        **Not confirmed** means Mileage Log sent the expense and Togavsu's answer never came back. Press **Finish saving the expense** beside the trip, then **Save expense**. Mileage Log first looks for the expense on the matter, so it isn't added twice. The amount, description, expense type, and Billable choice stay as first sent, even if the firm's rate changed since.
+
+        If it says it can't check whether the expense was already saved, the module lacks the permission to read expenses. An admin approves it on the Mileage Log card under [Administrative > Modules and marketplace](/admin?tab=modules).
+
+        ### Why a trip or an expense was refused
+
+        Mileage Log says what to fix. The common messages:
+
+        - "miles must be a number with at most two decimal places": type only a number, with no word or comma.
+        - "the firm's mileage rate changed since you looked": an admin changed the rate while you had the page open. Go back, press **Make expense** again, and check the new amount.
+        - "this trip is already an expense": it was saved from another window. Look for it on the matter.
+        - "Mileage Log can't reach Togavsu right now": nothing more was done. Try again in a minute.
+
+        ### If you can't find an old trip
+
+        **Your trips** in Mileage Log shows your 200 newest trips by trip date. Older ones are kept but don't show. Trips someone else logged never show on your page, so ask that person. To see mileage from everyone, look at [Expenses](/billing/expenses), where each saved trip is an expense whose description starts with "Mileage:".
+
+        ### Arrange the Mileage Log screens
+
+        Click **Customize** on Mileage Log or the Make expense page to move or hide panels, then **Done**. Each click saves right away, and only you see your arrangement. **Save as** keeps it under a name, and **Reset** brings back a saved one or the screen as it came. If the form or your trips are missing, the panel may be hidden: click **Customize** and show it again under Hidden panels.
 
     - id: agents
       title: Agent endpoints
